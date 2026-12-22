@@ -1,0 +1,78 @@
+{
+  "timestamp_utc": "2026-12-22T06:14:27.590641+00:00",
+  "model": "sarvam-ai (saarika:v2.5)",
+  "sample_audio": "python-service\\test.mp3",
+  "sample_audio_bytes": 8640,
+  "warmup_runs": 3,
+  "measured_runs": 50,
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+    "cpu_count": 16,
+    "python_version": "3.14.4"
+  },
+  "stats_seconds": {
+    "total_s": {
+      "n": 50,
+      "mean": 7.9236,
+      "sd": 3.9283,
+      "median": 7.8456,
+      "p95": 13.4975,
+      "min": 1.895,
+      "max": 20.0178
+    },
+    "preprocess_s": {
+      "n": 50,
+      "mean": 0.0655,
+      "sd": 0.0075,
+      "median": 0.0668,
+      "p95": 0.0769,
+      "min": 0.0506,
+      "max": 0.0892
+    },
+    "transcribe_s": {
+      "n": 50,
+      "mean": 1.3189,
+      "sd": 0.5355,
+      "median": 1.133,
+      "p95": 2.1222,
+      "min": 0.8514,
+      "max": 3.7946
+    },
+    "score_s": {
+      "n": 50,
+      "mean": 6.5371,
+      "sd": 3.8058,
+      "median": 6.5981,
+      "p95": 12.0971,
+      "min": 0.657,
+      "max": 17.8283
+    }
+  },
+  "audio_durations_ms": {
+    "original_ms": {
+      "n": 50,
+      "mean": 1080,
+      "sd": 0.0,
+      "median": 1080.0,
+      "p95": 1080.0,
+      "min": 1080,
+      "max": 1080
+    },
+    "processed_ms": {
+      "n": 50,
+      "mean": 1080,
+      "sd": 0.0,
+      "median": 1080.0,
+      "p95": 1080.0,
+      "min": 1080,
+      "max": 1080
+    }
+  },
+  "not_measured_stages": [
+    "Convex audio upload (generateUploadUrl + POST)",
+    "Convex saveAssessment mutation",
+    "Browser MediaRecorder encoding & UI rendering",
+    "Public internet / ngrok tunnel round-trip"
+  ]
+}

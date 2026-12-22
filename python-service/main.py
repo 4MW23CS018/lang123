@@ -235,12 +235,12 @@ def transcribe_audio():
 
 
 EDGE_VOICES = {
-    "kannada": "kn-IN-GaganNeural",
+    "kannada": "kn-IN-SapnaNeural",
     "tamil": "ta-IN-PallaviNeural",
     "telugu": "te-IN-MohanNeural",
     "malayalam": "ml-IN-MidhunNeural",
-    "tulu": "kn-IN-GaganNeural",
-    "kodava": "kn-IN-GaganNeural",
+    "tulu": "kn-IN-SapnaNeural",
+    "kodava": "kn-IN-SapnaNeural",
     "english": "en-IN-NeerjaNeural",
 }
 
@@ -261,8 +261,23 @@ def text_to_speech():
     if not cleaned_phrase:
         cleaned_phrase = phrase
 
-    # 1. Primary: High-fidelity Studio Neural TTS via edge-tts (Azure Neural Voice, 100% free, natural accent)
-    voice = EDGE_VOICES.get(language, "kn-IN-GaganNeural")
+    # 0. Primary (when SARVAM_API_KEY is configured): Sarvam AI Bulbul v3 TTS
+    try:
+        from sarvam_client import sarvam_tts
+        speaker = (os.environ.get("SARVAM_SPEAKER") or "priya").strip()
+        sarvam_audio = sarvam_tts(cleaned_phrase, language, speaker=speaker)
+        if sarvam_audio:
+            return send_file(
+                io.BytesIO(sarvam_audio),
+                mimetype='audio/wav',
+                as_attachment=False,
+                download_name='pronunciation.wav'
+            )
+    except Exception as sarvam_err:
+        print(f"[TTS WARN] Sarvam TTS failed ({sarvam_err}), falling back to Edge Neural TTS...")
+
+    # 1. Secondary: High-fidelity Studio Neural TTS via edge-tts (Azure Neural Voice, 100% free, natural accent)
+    voice = EDGE_VOICES.get(language, "kn-IN-SapnaNeural")
     try:
         import asyncio
         import edge_tts
@@ -303,6 +318,46 @@ def text_to_speech():
     except Exception as e:
         print(f"[TTS ERROR] gTTS generation failed: {e}")
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/agent/chat', methods=['POST', 'OPTIONS'])
+def agent_chat():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+
+    data = request.get_json(silent=True) or {}
+    message = (data.get('message') or '').strip()
+    if not message:
+        return jsonify({'error': 'message must be a nonempty string'}), 400
+
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
+    api_key = (os.environ.get('SARVAM_API_KEY') or '').strip()
+    if not api_key:
+        return jsonify({'error': 'SARVAM_API_KEY is not configured'}), 503
+
+    scenario_context = (data.get('scenarioContext') or (
+        "You are Ananya, a friendly 20-year-old college student in Karnataka meeting a new student "
+        "near the college veranda at 9 AM. Speak warm, natural everyday Kannada in 1-2 short sentences."
+    )).strip()
+
+    try:
+        from sarvamai import SarvamAI
+
+        client = SarvamAI(api_subscription_key=api_key)
+        response = client.chat.completions(
+            model="sarvam-105b-conversations",
+            messages=[
+                {"role": "system", "content": scenario_context},
+                {"role": "user", "content": message},
+            ],
+        )
+        reply = response.choices[0].message.content.strip()
+        return jsonify({'reply': reply, 'model': 'sarvam-105b-conversations'})
+    except Exception as e:
+        safe_e = str(e).encode('ascii', 'backslashreplace').decode('ascii')
+        print(f"[SARVAM AGENT ERROR] {safe_e}")
+        return jsonify({'error': 'Sarvam chat request failed', 'details': safe_e}), 502
 
 
 @app.route('/', methods=['GET', 'OPTIONS'])
