@@ -145,9 +145,9 @@
 .handwriting-tracer-board {
   --tracer-board-background: #2e4a3a;
   --tracer-guide-color: rgba(255, 255, 255, 0.3);
-  --tracer-path-color: rgba(255, 255, 255, 0.9);
-  --tracer-remaining-path-color: rgba(255, 255, 255, 0.38);
-  --tracer-progress-color: #f4b942;
+  --tracer-path-color: #fff;
+  --tracer-remaining-path-color: #fff;
+  --tracer-progress-color: #fff;
   --tracer-marker-color: #ffd13b;
   --tracer-marker-trail-color: #ffc857;
   --tracer-marker-ring-color: #fff4cf;
@@ -161,9 +161,9 @@
 
 [data-theme="light"] .handwriting-tracer-board {
   --tracer-guide-color: rgba(255, 255, 255, 0.28);
-  --tracer-path-color: rgba(255, 255, 255, 0.92);
-  --tracer-remaining-path-color: rgba(255, 255, 255, 0.38);
-  --tracer-progress-color: #f4b942;
+  --tracer-path-color: #fff;
+  --tracer-remaining-path-color: #fff;
+  --tracer-progress-color: #fff;
   --tracer-marker-color: #ffd13b;
   --tracer-marker-trail-color: #ffc857;
   --tracer-marker-ring-color: #fff4cf;

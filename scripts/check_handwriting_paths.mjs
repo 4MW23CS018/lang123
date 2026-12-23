@@ -4,6 +4,13 @@ import {
   HANDWRITING_PATHS,
   VERIFIED_HANDWRITING_PATHS,
 } from "../src/data/handwritingPaths.js";
+import {
+  alignHandwritingPathsToGlyph,
+  centerPathMetricsOnGlyph,
+  getSpacedPathPoints,
+  getPathMetrics,
+  isPathInsideGlyph,
+} from "../src/utils/handwritingTracerGeometry.js";
 
 const SIZE = 400;
 const commandPattern = /[A-Za-z]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/g;
@@ -56,8 +63,126 @@ for (const [key, path] of Object.entries(HANDWRITING_PATHS)) {
 const kannadaA = HANDWRITING_PATHS["Kannada:\u0C85"];
 assert.equal(
   kannadaA?.strokes.length,
-  2,
-  "Kannada ಅ must keep its two separately ordered pen motions",
+  1,
+  "Kannada ಅ must be authored as one continuous stroke",
+);
+const kannadaAMetrics = kannadaA.strokes.map(({ d }) =>
+  getPathMetrics(d, kannadaA.viewBox, SIZE),
+);
+assert.ok(
+  kannadaA.strokes[0].d.startsWith("M 85 150"),
+  "Kannada ಅ must preserve the authored starting point",
+);
+assert.ok(
+  kannadaAMetrics[0].points[1].x > kannadaAMetrics[0].points[0].x &&
+    kannadaAMetrics[0].points[1].y > kannadaAMetrics[0].points[0].y,
+  "Kannada ಅ must preserve the authored initial loop direction",
+);
+assert.ok(
+  kannadaA.strokes[0].d.endsWith("L 196 182"),
+  "Kannada ಅ must preserve the finishing bar's leftward direction",
+);
+assert.ok(
+  kannadaA.strokes[0].d.includes(
+    "C 58 145, 44.4 165, 45 170 C 51 220",
+  ) &&
+    kannadaA.strokes[0].d.includes(
+      "C 253 124, 244 138, 263 151 C 262 160, 278 165, 280 166 C 290 166, 292 182, 280 182 L 196 182",
+    ),
+  "Kannada ಅ curl must connect to the leftward finishing bar",
+);
+const glyphMask = new Uint8ClampedArray(SIZE * SIZE * 4);
+for (let y = 60; y <= 100; y++) {
+  for (let x = 10; x <= 390; x++) {
+    glyphMask[(y * SIZE + x) * 4 + 3] = 255;
+  }
+}
+const alignedKannadaA = alignHandwritingPathsToGlyph(
+  kannadaA.strokes,
+  kannadaAMetrics,
+  glyphMask,
+  SIZE,
+)[0];
+assert.ok(
+  alignedKannadaA.points.every(
+    (point, index) =>
+      kannadaAMetrics[0].length - kannadaAMetrics[0].cumulative[index] > 84 ||
+      (point.x === kannadaAMetrics[0].points[index].x && point.y === 182),
+  ),
+  "Kannada ಅ finishing bar must remain straight through its tangent join",
+);
+const spacedDots = getSpacedPathPoints(alignedKannadaA, 16, 7.2);
+assert.ok(
+  spacedDots.every((dot, index) =>
+    spacedDots
+      .slice(index + 1)
+      .every(
+        (otherDot) =>
+          Math.hypot(dot.x - otherDot.x, dot.y - otherDot.y) >= 7.2,
+      ),
+  ),
+  "Kannada ಅ tracing dots must not overlap around its curled bar transition",
+);
+assert.equal(
+  (kannadaA.strokes[0].d.match(/M/g) || []).length,
+  1,
+  "Kannada ಅ must not introduce pen lifts within the combined path",
+);
+assert.ok(
+  Math.max(
+    ...kannadaAMetrics.flatMap(({ points }) =>
+      points.slice(1).map((point, index) =>
+        Math.hypot(
+          point.x - points[index].x,
+          point.y - points[index].y,
+        ),
+      ),
+    ),
+  ) <= 1,
+  "Kannada ಅ curves must be sampled densely enough for smooth guidance",
+);
+const offsetPath = getPathMetrics("M 20 70 L 380 70", "0 0 400 400", SIZE);
+const centeredPath = centerPathMetricsOnGlyph(
+  [offsetPath],
+  glyphMask,
+  SIZE,
+)[0];
+assert.ok(
+  centeredPath.points.every((point) => Math.abs(point.y - 80) <= 1) &&
+    isPathInsideGlyph([centeredPath], glyphMask, SIZE, 0) &&
+    centeredPath.strokeWidths.every((width) => Math.abs(width - 40) <= 1),
+  "guide points must move to the rendered stroke's centerline",
+);
+assert.equal(
+  centeredPath.points.length,
+  offsetPath.points.length,
+  "centering must preserve the authored stroke flow and point order",
+);
+const authoredBar = getPathMetrics("M 20 80 L 380 80", "0 0 400 400", SIZE);
+const alignedAuthoredBar = alignHandwritingPathsToGlyph(
+  [{ preserveCenterline: true }],
+  [authoredBar],
+  glyphMask,
+  SIZE,
+)[0];
+assert.ok(
+  alignedAuthoredBar.points.every((point) => point.y === 80),
+  "an authored straight finishing stroke must not bend toward a connected glyph loop",
+);
+const endAnchoredPath = alignHandwritingPathsToGlyph(
+  [{ preserveEndLength: 40 }],
+  [offsetPath],
+  glyphMask,
+  SIZE,
+)[0];
+assert.ok(
+  endAnchoredPath.points[0].y === 80 &&
+    endAnchoredPath.points.every(
+      (point, index) =>
+        offsetPath.length - offsetPath.cumulative[index] > 40 ||
+        point.y === 70,
+    ),
+  "an anchored finishing segment must stay straight while the rest centers on the glyph",
 );
 assert.equal(
   kannadaA.verificationStatus,

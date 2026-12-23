@@ -1,7 +1,70 @@
 export const CANVAS_SIZE = 400;
 export const GLYPH_FONT_SIZE = CANVAS_SIZE * 1.2;
 export const GLYPH_INSET = 20;
-export const PEN_SIZE = 32;
+export const PEN_SIZE = 40;
+
+export function pointAtDistance(metrics, distance) {
+  const target = Math.max(0, Math.min(metrics.length, distance));
+  for (let index = 1; index < metrics.points.length; index++) {
+    if (target > metrics.cumulative[index]) continue;
+    const start = metrics.points[index - 1];
+    const end = metrics.points[index];
+    const segmentLength =
+      metrics.cumulative[index] - metrics.cumulative[index - 1];
+    const ratio = segmentLength
+      ? (target - metrics.cumulative[index - 1]) / segmentLength
+      : 0;
+    const strokeWidth = metrics.strokeWidths
+      ? metrics.strokeWidths[index - 1] +
+        (metrics.strokeWidths[index] - metrics.strokeWidths[index - 1]) * ratio
+      : PEN_SIZE;
+    return {
+      x: start.x + (end.x - start.x) * ratio,
+      y: start.y + (end.y - start.y) * ratio,
+      strokeWidth,
+    };
+  }
+  const end = metrics.points.at(-1);
+  return {
+    ...end,
+    strokeWidth: metrics.strokeWidths?.at(-1) || PEN_SIZE,
+  };
+}
+
+export function getSpacedPathPoints(metrics, gap, minimumSpacing) {
+  if (
+    !Number.isFinite(gap) ||
+    gap <= 0 ||
+    !Number.isFinite(minimumSpacing) ||
+    minimumSpacing <= 0
+  ) {
+    throw new Error("Path dot spacing values must be finite and positive.");
+  }
+  const dots = [];
+  const addDot = (point) => {
+    if (
+      dots.some(
+        (dot) =>
+          Math.hypot(point.x - dot.x, point.y - dot.y) < minimumSpacing,
+      )
+    ) {
+      return;
+    }
+    dots.push(point);
+  };
+
+  for (let distance = 0; distance <= metrics.length; distance += gap) {
+    addDot(pointAtDistance(metrics, distance));
+  }
+  const first = metrics.points[0];
+  const end = pointAtDistance(metrics, metrics.length);
+  const distanceFromFirst = Math.hypot(end.x - first.x, end.y - first.y);
+  const remainder = metrics.length % gap;
+  if (distanceFromFirst >= gap * 0.5 && remainder >= gap * 0.5) {
+    addDot(end);
+  }
+  return dots;
+}
 
 export function fitGlyph(ctx, char, canvasSize, fontSize, inset, fontFamily, fontWeight) {
   const available = canvasSize - inset * 2;
@@ -82,7 +145,7 @@ export function getPathMetrics(pathData, viewBox, size) {
     return point;
   };
   const appendCurve = (evaluate, estimate) => {
-    const steps = Math.max(1, Math.ceil(estimate / 2));
+    const steps = Math.max(1, Math.ceil(estimate / 0.25));
     for (let step = 1; step <= steps; step++)
       points.push(evaluate(step / steps));
   };
@@ -198,6 +261,198 @@ export function getPathMetrics(pathData, viewBox, size) {
     throw new Error("A handwriting stroke needs non-zero length.");
   }
   return { points: scaledPoints, cumulative, length };
+}
+
+export function centerPathMetricsOnGlyph(
+  metricsList,
+  glyphPixels,
+  size,
+  searchRadius = 40,
+) {
+  if (
+    !Number.isInteger(size) ||
+    size <= 0 ||
+    glyphPixels.length < size * size * 4 ||
+    !Number.isFinite(searchRadius) ||
+    searchRadius <= 0
+  ) {
+    throw new Error("Glyph pixels and size are required to center handwriting paths.");
+  }
+
+  const searchStep = 1;
+  const smoothingRadius = 20;
+  const maxGlyphCrossSection = 72;
+  return metricsList.map((metrics) => {
+    const { points } = metrics;
+    const normals = points.map((point, index) => {
+      const before = points[Math.max(0, index - 2)];
+      const after = points[Math.min(points.length - 1, index + 2)];
+      const dx = after.x - before.x;
+      const dy = after.y - before.y;
+      const length = Math.hypot(dx, dy);
+      return length > 0 ? { x: -dy / length, y: dx / length } : { x: 0, y: 0 };
+    });
+
+    const crossSections = points.map((point, index) => {
+      const normal = normals[index];
+      if (!normal.x && !normal.y) {
+        return { offset: 0, width: PEN_SIZE };
+      }
+      const intervals = [];
+      let intervalStart = null;
+      let intervalEnd = null;
+      const finishInterval = () => {
+        if (intervalStart !== null) {
+          intervals.push({ start: intervalStart, end: intervalEnd });
+          intervalStart = null;
+          intervalEnd = null;
+        }
+      };
+
+      for (
+        let distance = -searchRadius;
+        distance <= searchRadius;
+        distance += searchStep
+      ) {
+        const x = Math.round(point.x + normal.x * distance);
+        const y = Math.round(point.y + normal.y * distance);
+        const inside =
+          x >= 0 &&
+          y >= 0 &&
+          x < size &&
+          y < size &&
+          glyphPixels[(y * size + x) * 4 + 3] > 16;
+        if (inside) {
+          if (intervalStart === null) intervalStart = distance;
+          intervalEnd = distance;
+        } else {
+          finishInterval();
+        }
+      }
+      finishInterval();
+
+      const completeIntervals = intervals.filter(
+        ({ start, end }) =>
+          start > -searchRadius &&
+          end < searchRadius &&
+          end - start <= maxGlyphCrossSection,
+      );
+      const interval =
+        completeIntervals.find(({ start, end }) => start <= 0 && end >= 0) ||
+        completeIntervals.sort((a, b) => {
+          const distanceToCenter = ({ start, end }) =>
+            start > 0 ? start : end < 0 ? -end : 0;
+          return distanceToCenter(a) - distanceToCenter(b);
+        })[0];
+      return {
+        offset: interval ? (interval.start + interval.end) / 2 : 0,
+        width: interval ? interval.end - interval.start : PEN_SIZE,
+      };
+    });
+
+    const smoothValues = (values, index) => {
+      let total = 0;
+      let weightTotal = 0;
+      for (
+        let neighbor = Math.max(0, index - smoothingRadius);
+        neighbor <= Math.min(points.length - 1, index + smoothingRadius);
+        neighbor++
+      ) {
+        const weight = smoothingRadius + 1 - Math.abs(neighbor - index);
+        total += values[neighbor] * weight;
+        weightTotal += weight;
+      }
+      return weightTotal ? total / weightTotal : 0;
+    };
+    const offsets = crossSections.map((width) => width.offset);
+    const rawStrokeWidths = crossSections.map((width) => width.width);
+    const strokeWidths = rawStrokeWidths.map((width, index) =>
+      Math.max(12, Math.min(PEN_SIZE, smoothValues(rawStrokeWidths, index))),
+    );
+    const centeredPoints = points.map((point, index) => {
+      const offset = smoothValues(offsets, index);
+      return {
+        x: point.x + normals[index].x * offset,
+        y: point.y + normals[index].y * offset,
+      };
+    });
+
+    const cumulative = [0];
+    for (let index = 1; index < centeredPoints.length; index++) {
+      cumulative.push(
+        cumulative[index - 1] +
+          Math.hypot(
+            centeredPoints[index].x - centeredPoints[index - 1].x,
+            centeredPoints[index].y - centeredPoints[index - 1].y,
+          ),
+      );
+    }
+    return {
+      points: centeredPoints,
+      strokeWidths,
+      cumulative,
+      length: cumulative.at(-1) || 0,
+    };
+  });
+}
+
+export function alignHandwritingPathsToGlyph(
+  strokeDefinitions,
+  metricsList,
+  glyphPixels,
+  size,
+) {
+  if (strokeDefinitions.length !== metricsList.length) {
+    throw new Error("Every handwriting stroke needs corresponding path metrics.");
+  }
+  return metricsList.map((metrics, index) => {
+    const stroke = strokeDefinitions[index];
+    if (stroke.preserveCenterline) return metrics;
+    const centered = centerPathMetricsOnGlyph(
+      [metrics],
+      glyphPixels,
+      size,
+    )[0];
+    if (!stroke.preserveEndLength) return centered;
+
+    const blendDistance = Math.min(12, stroke.preserveEndLength / 4);
+    const centeredPoints = metrics.points.map((point, pointIndex) => {
+      const distanceFromEnd = metrics.length - metrics.cumulative[pointIndex];
+      if (distanceFromEnd <= stroke.preserveEndLength) return point;
+      if (distanceFromEnd >= stroke.preserveEndLength + blendDistance) {
+        return centered.points[pointIndex];
+      }
+
+      const progress =
+        (stroke.preserveEndLength + blendDistance - distanceFromEnd) /
+        blendDistance;
+      const blend = progress * progress * (3 - 2 * progress);
+      return {
+        x:
+          centered.points[pointIndex].x * (1 - blend) +
+          point.x * blend,
+        y:
+          centered.points[pointIndex].y * (1 - blend) +
+          point.y * blend,
+      };
+    });
+    const cumulative = [0];
+    for (let pointIndex = 1; pointIndex < centeredPoints.length; pointIndex++) {
+      cumulative.push(
+        cumulative[pointIndex - 1] +
+          Math.hypot(
+            centeredPoints[pointIndex].x - centeredPoints[pointIndex - 1].x,
+            centeredPoints[pointIndex].y - centeredPoints[pointIndex - 1].y,
+          ),
+      );
+    }
+    return {
+      points: centeredPoints,
+      strokeWidths: centered.strokeWidths,
+      cumulative,
+      length: cumulative.at(-1) || 0,
+    };
+  });
 }
 
 export function isPathInsideGlyph(metricsList, glyphPixels, size, radius = 4) {
