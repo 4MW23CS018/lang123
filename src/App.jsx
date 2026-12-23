@@ -13,6 +13,7 @@ const LessonDetail = lazy(() => import('./pages/LessonDetail'));
 const Practice = lazy(() => import('./pages/Practice'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const Profile = lazy(() => import('./pages/Profile'));
+const Settings = lazy(() => import('./pages/Settings'));
 const Basics = lazy(() => import('./pages/Basics'));
 const Shop = lazy(() => import('./pages/Shop'));
 const Roleplay = lazy(() => import('./pages/Roleplay'));
@@ -98,6 +99,7 @@ export default function App() {
             <Route path="/roleplay" element={<ProtectedRoute><Layout><Roleplay /></Layout></ProtectedRoute>} />
             <Route path="/roleplay/game" element={<ProtectedRoute><VisualNovel /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><Layout><Profile /></Layout></ProtectedRoute>} />
+            <Route path="/settings" element={<ProtectedRoute><Layout><Settings /></Layout></ProtectedRoute>} />
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
