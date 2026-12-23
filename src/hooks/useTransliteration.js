@@ -67,6 +67,3 @@ export function useTransliteration({ text, phonetics, sourceLang, uiLanguage }) 
 
   return shouldTransliterate ? result : "";
 }
-
-  return result;
-}
