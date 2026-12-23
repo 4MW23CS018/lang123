@@ -115,15 +115,15 @@ Rules of the Companion:
         model,
         config: {
           systemInstruction: systemInstruction,
-          maxOutputTokens: 1024,
+          maxOutputTokens: 350,
         },
         contents,
       });
       return response.text;
     };
 
-    // Ultra-reliable candidate cascade: fast low-latency models first
-    const candidateModels = ["gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-2.5-flash-lite"];
+    // Fast, low-latency candidate cascade (lightweight models first to avoid overload delays)
+    const candidateModels = ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
     let lastError = null;
 
     for (const modelName of candidateModels) {

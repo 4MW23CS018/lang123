@@ -469,11 +469,18 @@ function BasicsContent({ language }) {
                   ...buttonStyle,
                   whiteSpace: "nowrap",
                   background:
-                    activeTab === tab.key ? "var(--accent)" : "transparent",
+                    activeTab === tab.key ? "var(--accent)" : "var(--bg-elevated)",
                   color:
-                    activeTab === tab.key ? "#052e16" : "var(--text-secondary)",
-                  borderColor:
-                    activeTab === tab.key ? "var(--accent)" : "transparent",
+                    activeTab === tab.key ? "#052e16" : "var(--text-primary)",
+                  border:
+                    activeTab === tab.key
+                      ? "1.5px solid var(--accent)"
+                      : "1.5px solid var(--border-subtle)",
+                  boxShadow:
+                    activeTab === tab.key
+                      ? "0 4px 12px rgba(46, 204, 113, 0.25)"
+                      : "0 2px 6px rgba(0, 0, 0, 0.06)",
+                  transition: "all 0.15s ease",
                 }}
               >
                 {tab.label} ({data[tab.key]?.length || 0})

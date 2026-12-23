@@ -1,101 +1,139 @@
 export const chapter01 = {
   id: "chapter01",
-  title: "A Stranger in Town",
-  titleKn: "ಹಳೆಯ ಊರಿಗೆ ಸ್ವಾಗತ",
+  title: "A New Introduction",
+  titleKn: "ಮೊದಲ ಪರಿಚಯ",
   language: "Kannada",
-  startingSceneId: "cafe",
+  startingSceneId: "campus",
   scenes: {
-    cafe: {
-      id: "cafe",
-      locationName: "Old Town Café",
-      locationNameKn: "ಹಳೆಯ ಊರಿನ ಕೆಫೆ",
-      objective: "Greet the café owner and ask for a coffee in Kannada.",
-      objectiveKn: "ಕೆಫೆ ಮಾಲೀಕರಿಗೆ ಶುಭ ಕೋರಿ ಒಂದು ಕಾಫಿ ಕೇಳಿ.",
+    campus: {
+      id: "campus",
+      locationName: "College Veranda · 9:00 AM",
+      locationNameKn: "ಕಾಲೇಜು ಆವರಣ · ಬೆಳಿಗ್ಗೆ 9 ಗಂಟೆ",
+      objective: "Meet Ananya and introduce yourself in Kannada.",
+      objectiveKn: "ಅನನ್ಯಾ ಅವರನ್ನು ಭೇಟಿಯಾಗಿ ಕನ್ನಡದಲ್ಲಿ ನಿಮ್ಮ ಪರಿಚಯ ಮಾಡಿಕೊಳ್ಳಿ.",
+      background: "/game/backgrounds/kannada/background_kannada1.webp",
       characters: [
-        { id: "mira", name: "Mira", role: "Guide", position: "left", expression: "happy" },
-        { id: "ravi", name: "Ravi", role: "Barista", position: "right", expression: "neutral" }
+        {
+          id: "ananya",
+          name: "Ananya",
+          role: "Student",
+          position: "center",
+          expression: "neutral",
+          sprites: {
+            neutral: "/game/characters/kannada/girl1.png",
+            happy: "/game/characters/kannada/girl1_happy.png",
+            thoughtful: "/game/characters/kannada/girl1_thoughtful.png",
+            sad: "/game/characters/kannada/girl1_sad.png",
+          },
+        },
       ],
       nodes: {
         start: {
-          speaker: "Mira",
-          text: "ನಮಸ್ಕಾರ! ಹಳೆಯ ಊರಿಗೆ ಸ್ವಾಗತ.",
-          translation: "Hello! Welcome to the old town.",
-          expression: "happy",
-          next: "cafe_intro"
+          speaker: "Narrator",
+          isNarration: true,
+          text: "Your first day at college. While looking around the campus, someone approaches you.",
+          translation: "",
+          expression: "neutral",
+          level: 1,
+          next: "stage1_greeting",
         },
-        cafe_intro: {
-          speaker: "Mira",
-          text: "ನಾವು ಈಗ ಕೆಫೆಯಲ್ಲಿದ್ದೇವೆ. ರವಿ ಅವರ ಬಳಿ ಕನ್ನಡದಲ್ಲಿ ಕಾಫಿ ಆರ್ಡರ್ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಿ!",
-          translation: "We are at the café now. Try ordering a coffee from Ravi in Kannada!",
-          expression: "happy",
-          next: "greeting"
-        },
-        greeting: {
-          speaker: "Ravi",
-          text: "ನಮಸ್ಕಾರ! ನಿಮಗೆ ಏನು ಬೇಕು?",
-          translation: "Hello! What would you like?",
+        stage1_greeting: {
+          speaker: "Ananya",
+          stage: 1,
+          level: 1,
+          levelLabel: "Level 1 · Beginner",
+          text: "ನಮಸ್ಕಾರ! ನೀವು ಹೊಸದಾಗಿ ಬಂದಿದ್ದೀರಾ?",
+          translation: "Hello! Are you new here?",
+          expectedHint: "ಹೌದು, ನಾನು ಹೊಸದಾಗಿ ಬಂದಿದ್ದೇನೆ.",
+          learningObjective: ["ನಮಸ್ಕಾರ — Hello", "ಹೌದು — Yes", "ಇಲ್ಲ — No"],
           expression: "neutral",
           allowVoice: true,
-          targetPhrase: "ಒಂದು ಕಾಫಿ ಬೇಕು",
-          targetTranslation: "I'd like a coffee",
-          choices: [
-            { id: "coffee", label: "ಒಂದು ಕಾಫಿ ಬೇಕು", sub: "I'd like a coffee", next: "success", intent: "order_coffee" },
-            { id: "help", label: "ಸಹಾಯ ಬೇಕು", sub: "I need help", next: "help", intent: "ask_help", kind: "hint" },
-            { id: "greet", label: "ನಮಸ್ಕಾರ", sub: "Say hello", next: "greet_reply", intent: "greeting" }
-          ]
+          next: "stage2_name",
         },
-        success: {
-          speaker: "Ravi",
-          text: "ಸರಿ! ಒಂದು ಕಾಫಿ ಕೊಡುತ್ತೇನೆ.",
-          translation: "Of course! I'll get you a coffee.",
+        stage2_name: {
+          speaker: "Ananya",
+          stage: 2,
+          level: 1,
+          levelLabel: "Level 1 · Beginner",
+          text: "ನಿಮ್ಮ ಹೆಸರೇನು?",
+          translation: "What is your name?",
+          expectedHint: "ನನ್ನ ಹೆಸರು ...",
+          learningObjective: ["ನಿಮ್ಮ ಹೆಸರೇನು? — What is your name?", "ನನ್ನ ಹೆಸರು ... — My name is ..."],
+          expression: "neutral",
+          allowVoice: true,
+          next: "stage3_origin",
+        },
+        stage3_origin: {
+          speaker: "Ananya",
+          stage: 3,
+          level: 2,
+          levelLabel: "Level 2 · Developing",
+          text: "ನೀವು ಎಲ್ಲಿಂದ ಬಂದಿದ್ದೀರಾ?",
+          translation: "Where are you from?",
+          expectedHint: "ನಾನು ... ಇಂದ ಬಂದಿದ್ದೇನೆ.",
+          learningObjective: ["ನೀವು ಎಲ್ಲಿಂದ ಬಂದಿದ್ದೀರಾ? — Where are you from?", "ನಾನು ... ಇಂದ ಬಂದಿದ್ದೇನೆ — I am from ..."],
+          expression: "neutral",
+          allowVoice: true,
+          next: "stage4_studies",
+        },
+        stage4_studies: {
+          speaker: "Ananya",
+          stage: 4,
+          level: 2,
+          levelLabel: "Level 2 · Developing",
+          text: "ನೀವು ಯಾವ ಕೋರ್ಸ್ ಓದುತ್ತಿದ್ದೀರಾ?",
+          translation: "Which course are you studying?",
+          expectedHint: "ನಾನು ಕಂಪ್ಯೂಟರ್ ಸೈನ್ಸ್ ಓದುತ್ತಿದ್ದೇನೆ.",
+          learningObjective: ["ಯಾವ ಕೋರ್ಸ್ — Which course?", "ಓದುತ್ತಿದ್ದೀನೆ — I am studying"],
+          expression: "neutral",
+          allowVoice: true,
+          next: "stage5_followup",
+        },
+        stage5_followup: {
+          speaker: "Ananya",
+          stage: 5,
+          level: 3,
+          levelLabel: "Level 3 · Conversational",
+          text: "ಅದು ಚೆನ್ನಾಗಿದೆ! ನಿಮಗೆ ಇಲ್ಲಿ ಹೇಗನಿಸುತ್ತಿದೆ?",
+          translation: "That's nice! How are you finding it here?",
+          expectedHint: "ಇಲ್ಲಿ ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ!",
+          learningObjective: ["ಹೇಗನಿಸುತ್ತಿದೆ? — How are you finding it?"],
+          expression: "happy",
+          allowVoice: true,
+          next: "stage6_closing",
+        },
+        stage6_closing: {
+          speaker: "Ananya",
+          stage: 6,
+          level: 3,
+          levelLabel: "Level 3 · Conversational",
+          text: "ನಿಮ್ಮನ್ನು ಭೇಟಿಯಾಗಿ ಸಂತೋಷವಾಯಿತು!",
+          translation: "Nice to meet you!",
+          expectedHint: "ನನಗೂ ಸಂತೋಷವಾಯಿತು!",
+          learningObjective: ["ನಿಮ್ಮನ್ನು ಭೇಟಿಯಾಗಿ ಸಂತೋಷವಾಯಿತು — Nice to meet you"],
+          expression: "happy",
+          allowVoice: true,
+          next: "complete",
+        },
+        complete: {
+          speaker: "Ananya",
+          level: 3,
+          text: "ಮತ್ತೆ ಭೇಟಿಯಾಗೋಣ!",
+          translation: "See you again!",
           expression: "happy",
           completeQuest: true,
-          reward: { xp: 20, gems: 2 },
-          end: true
+          reward: { xp: 30, gems: 3 },
+          end: true,
+          summaryItems: [
+            "Greetings (ನಮಸ್ಕಾರ)",
+            "Introducing yourself (ನನ್ನ ಹೆಸರು ...)",
+            "Asking someone's name (ನಿಮ್ಮ ಹೆಸರೇನು?)",
+            "Saying where you are from (ನಾನು ... ಇಂದ ಬಂದಿದ್ದೇನೆ)",
+            "Talking about your studies (ಓದುತ್ತಿದ್ದೀನೆ)",
+            "Ending a conversation politely (ಮತ್ತೆ ಭೇಟಿಯಾಗೋಣ!)",
+          ],
         },
-        help: {
-          speaker: "Mira",
-          text: "ಕಾಫಿ ಕೇಳಲು ಹೀಗೆ ಹೇಳಬಹುದು: “ಒಂದು ಕಾಫಿ ಬೇಕು.”",
-          translation: "To ask for coffee, you can say: “ಒಂದು ಕಾಫಿ ಬೇಕು” (I would like one coffee).",
-          expression: "thinking",
-          allowVoice: true,
-          targetPhrase: "ಒಂದು ಕಾಫಿ ಬೇಕು",
-          targetTranslation: "I'd like a coffee",
-          next: "greeting",
-          choices: [
-            { id: "coffee", label: "ಒಂದು ಕಾಫಿ ಬೇಕು", sub: "I'd like a coffee", next: "success", intent: "order_coffee" },
-            { id: "back_to_greeting", label: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", sub: "Try ordering from Ravi", next: "greeting" }
-          ]
-        },
-        greet_reply: {
-          speaker: "Ravi",
-          text: "ನಮಸ್ಕಾರ! ನಿಮಗೆ ಕುಡಿಯಲು ಏನು ಬೇಕು? ಕಾಫಿ ಬೇಕಾದರೆ “ಒಂದು ಕಾಫಿ ಬೇಕು” ಎಂದು ಹೇಳಿ.",
-          translation: "Hello! What would you like to drink? If you want coffee, say “ಒಂದು ಕಾಫಿ ಬೇಕು” (I'd like a coffee).",
-          expression: "happy",
-          allowVoice: true,
-          targetPhrase: "ಒಂದು ಕಾಫಿ ಬೇಕು",
-          targetTranslation: "I'd like a coffee",
-          next: "greeting",
-          choices: [
-            { id: "coffee", label: "ಒಂದು ಕಾಫಿ ಬೇಕು", sub: "I'd like a coffee", next: "success", intent: "order_coffee" },
-            { id: "help", label: "ಸಹಾಯ ಬೇಕು", sub: "I need help", next: "help", intent: "ask_help", kind: "hint" }
-          ]
-        },
-        unclear: {
-          speaker: "Mira",
-          text: "ನನಗೆ ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. “ಒಂದು ಕಾಫಿ ಬೇಕು” ಎಂದು ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ ನೋಡಿ.",
-          translation: "I didn't catch that clearly. Try saying: “ಒಂದು ಕಾಫಿ ಬೇಕು” (I'd like a coffee) once again.",
-          expression: "thinking",
-          allowVoice: true,
-          targetPhrase: "ಒಂದು ಕಾಫಿ ಬೇಕು",
-          targetTranslation: "I'd like a coffee",
-          next: "greeting",
-          choices: [
-            { id: "coffee", label: "ಒಂದು ಕಾಫಿ ಬೇಕು", sub: "I'd like a coffee", next: "success", intent: "order_coffee" },
-            { id: "help", label: "ಸಹಾಯ ಬೇಕು", sub: "I need help", next: "help", intent: "ask_help", kind: "hint" }
-          ]
-        }
-      }
-    }
-  }
+      },
+    },
+  },
 };

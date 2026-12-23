@@ -19,6 +19,7 @@ const Roleplay = lazy(() => import('./pages/Roleplay'));
 
 import ProtectedRoute from './components/ProtectedRoute';
 import ChatWidget from './components/chat/ChatWidget';
+import { UiLanguageProvider } from './components/hooks/useUiLanguage';
 
 import Layout from './components/Layout';
 
@@ -71,7 +72,7 @@ class RouteErrorBoundary extends React.Component {
 
 export default function App() {
   return (
-    <>
+    <UiLanguageProvider>
       <AmbientBackground />
       <BrowserRouter>
         <RouteErrorBoundary>
@@ -106,6 +107,6 @@ export default function App() {
         {/* Floating chat widget on all pages */}
         {localStorage.getItem('userId') && <ChatWidget />}
       </BrowserRouter>
-    </>
+    </UiLanguageProvider>
   );
 }

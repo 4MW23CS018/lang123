@@ -9,8 +9,12 @@ import WaveformVisualizer from "./WaveformVisualizer";
 import ListenButton from "./ListenButton";
 import Confetti from "react-confetti";
 import { personalizePhrase } from "../../data/treeCurriculum";
+import { useUiLanguage } from "../hooks/useUiLanguage";
+import { getUiStrings } from "../../lib/uiStrings";
 
 export default function SpeechRecorder({ phrase, displayPhrase, language, userId, lessonId, phonetics, onComplete }) {
+  const { uiLanguage } = useUiLanguage();
+  const pt = getUiStrings(uiLanguage).practice;
   const cleanPhrase = personalizePhrase(phrase);
   const cleanDisplayPhrase = personalizePhrase(displayPhrase || phrase);
   const cleanPhonetics = personalizePhrase(phonetics);
@@ -38,6 +42,7 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
   const [recording, setRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  const [tipLoading, setTipLoading] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [processingStage, setProcessingStage] = useState("");
   const [showConfig, setShowConfig] = useState(false);
@@ -45,6 +50,8 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
   const [testResult, setTestResult] = useState(null);
   const [testing, setTesting] = useState(false);
   const [connectionError, setConnectionError] = useState(null);
+  const attemptIdRef = useRef(0);
+  const tipAbortRef = useRef(null);
 
   const handleTest = async (urlToTest) => {
     setTesting(true);
@@ -77,6 +84,47 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
   const chunksRef = useRef([]);
   const abortControllerRef = useRef(null);
   const [audioUrl, setAudioUrl] = useState(null);
+  const [helperScriptPhonetics, setHelperScriptPhonetics] = useState("");
+
+  // Automatically transliterate the native phrase into the learner's preferred script
+  // (e.g. Tamil "வணக்கம்" -> Kannada "ವಣಕ್ಕಂ" when uiLanguage is Kannada)
+  useEffect(() => {
+    const srcText = effectivePhonetics || nativeHeadline || cleanPhrase;
+    const srcLang = effectivePhonetics ? "iast" : (language || "").toLowerCase();
+    const tgtLang = (uiLanguage || "English").toLowerCase();
+    if (!srcText || tgtLang === "english" || tgtLang === (language || "").toLowerCase()) {
+      return;
+    }
+
+    let cancelled = false;
+    const flaskUrl = getFlaskUrl();
+    fetch(`${flaskUrl}/transliterate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Bypass-Tunnel-Reminder": "true",
+        "ngrok-skip-browser-warning": "true",
+      },
+      body: JSON.stringify({
+        text: srcText.toLowerCase(),
+        source_lang: srcLang,
+        target_lang: tgtLang,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.transliterated) {
+          setHelperScriptPhonetics(data.transliterated);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setHelperScriptPhonetics("");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [effectivePhonetics, nativeHeadline, cleanPhrase, language, uiLanguage]);
 
   // Manage object URL for recorded audio preview
   useEffect(() => {
@@ -101,20 +149,39 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
           if (mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
           }
-        } catch {}
+        } catch {
+          // Recorder may already be stopped during unmount cleanup.
+        }
         try {
           mediaRecorderRef.current.stream?.getTracks().forEach((t) => t.stop());
-        } catch {}
+        } catch {
+          // Media tracks may already be released.
+        }
       }
       if (abortControllerRef.current) {
         try {
           abortControllerRef.current.abort();
-        } catch {}
+        } catch {
+          // Abort on an already-settled request is safe to ignore.
+        }
+      }
+      if (tipAbortRef.current) {
+        try {
+          tipAbortRef.current.abort();
+        } catch {
+          // Abort on an already-settled tip request is safe to ignore.
+        }
       }
     };
   }, []);
 
   const start = async () => {
+    attemptIdRef.current += 1;
+    if (tipAbortRef.current) {
+      try { tipAbortRef.current.abort(); } catch {}
+      tipAbortRef.current = null;
+    }
+    setTipLoading(false);
     setFeedback(null);
     setAudioBlob(null);
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -137,6 +204,13 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
 
   const submit = async () => {
     if (!audioBlob) return;
+    const myAttemptId = ++attemptIdRef.current;
+    if (tipAbortRef.current) {
+      try { tipAbortRef.current.abort(); } catch {}
+      tipAbortRef.current = null;
+    }
+    setTipLoading(false);
+    const submitStartMs = performance.now();
     setProcessing(true);
     setProcessingStage("Listening & evaluating pronunciation… ✨");
 
@@ -236,7 +310,60 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
       clearTimeout(timeoutId);
 
       if (assessment) {
+        const scoreReadyMs = Math.round(performance.now() - submitStartMs);
+        console.log(`[SpeechRecorder] score_returned_ms=${scoreReadyMs} accuracy=${assessment.accuracy}`);
         setFeedback({ ...assessment, phonetics: cleanPhonetics });
+
+        // Request async AI tip ONLY if a word is not correct (never blocks score or save)
+        const hasMistake = Array.isArray(assessment.word_breakdown) &&
+          assessment.word_breakdown.some((w) => w.status !== "correct");
+
+        if (flaskUrl && hasMistake) {
+          setTipLoading(true);
+          const tipController = new AbortController();
+          tipAbortRef.current = tipController;
+          const tipTimeoutId = setTimeout(() => tipController.abort(), 15000);
+          const tipStartMs = performance.now();
+
+          fetch(`${flaskUrl}/tip`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Bypass-Tunnel-Reminder": "true",
+              "ngrok-skip-browser-warning": "true",
+            },
+            body: JSON.stringify({
+              expected: targetAssessPhrase,
+              transcription: assessment.transcription || "",
+              word_breakdown: assessment.word_breakdown,
+              language,
+              deterministic_tip: assessment.deterministic_tip || assessment.ai_tip || "",
+            }),
+            signal: tipController.signal,
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((tipData) => {
+              if (myAttemptId !== attemptIdRef.current) return;
+              if (tipData?.ai_tip) {
+                const tipTotalMs = Math.round(performance.now() - tipStartMs);
+                console.log(
+                  `[SpeechRecorder] ai_tip_returned_ms=${tipTotalMs} model=${tipData.model_used || "fallback"} failures=${JSON.stringify(tipData.failures || [])}`
+                );
+                setFeedback((prev) =>
+                  prev ? { ...prev, ai_tip: tipData.ai_tip } : prev
+                );
+              }
+            })
+            .catch(() => {
+              // Keep built-in deterministic tip on failure or 8s timeout
+            })
+            .finally(() => {
+              clearTimeout(tipTimeoutId);
+              if (myAttemptId === attemptIdRef.current) {
+                setTipLoading(false);
+              }
+            });
+        }
       } else {
         alert("We could not hear your speech clearly. Please try speaking a bit louder or closer to the microphone.");
       }
@@ -328,6 +455,11 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
           }}>
             <p style={{ margin: 0, fontSize: 11, color: 'var(--purple, #a855f7)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
               <span>💡</span> Tutor's Feedback
+              {tipLoading && (
+                <span style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 600, textTransform: 'none', letterSpacing: 0, color: 'var(--text-muted)' }}>
+                  Getting more feedback…
+                </span>
+              )}
             </p>
             <p style={{ margin: 0, fontSize: 15, color: 'var(--text-primary)', lineHeight: 1.5, fontWeight: 500 }}>
               {feedback.ai_tip}
@@ -372,7 +504,7 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
               onMouseLeave={e => e.currentTarget.style.transform = 'none'}
               onMouseDown={e => { e.currentTarget.style.transform = 'translateY(6px)'; e.currentTarget.style.boxShadow = 'none'; }}
             >
-              CONTINUE
+              {pt.continueBtn}
             </button>
           </div>
         ) : (
@@ -396,7 +528,7 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
               onMouseLeave={e => e.currentTarget.style.transform = 'none'}
               onMouseDown={e => { e.currentTarget.style.transform = 'translateY(6px)'; e.currentTarget.style.boxShadow = 'none'; }}
             >
-              TRY AGAIN
+              {pt.tryAgain}
             </button>
           </div>
         )}
@@ -426,7 +558,7 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
         <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 0%, rgba(46,204,113,0.08), transparent 60%)', pointerEvents: 'none' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <p style={{ color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1.5px', margin: 0, fontWeight: '700' }}>
-            Pronunciation Challenge
+            {pt.challenge}
           </p>
           {import.meta.env.DEV && (
             <button
@@ -444,31 +576,31 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
           )}
         </div>
         <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: '0 0 10px', fontWeight: '500' }}>
-          Listen &amp; repeat this phrase:
+          {pt.listenRepeat}
         </p>
         {/* Large pure native script headline */}
         <p style={{
-          color: 'var(--text-primary)', fontSize: 'clamp(28px, 5vw, 42px)',
-          fontWeight: '800', margin: '0 0 8px', lineHeight: 1.3,
-          letterSpacing: '-0.5px',
+          color: 'var(--text-primary)', fontSize: 'clamp(22px, 4.5vw, 34px)',
+          fontWeight: '800', margin: '0 0 8px', lineHeight: 1.35,
+          letterSpacing: '-0.3px', overflowWrap: 'anywhere', wordBreak: 'break-word',
         }}>
           {nativeHeadline || cleanPhrase}
         </p>
-        {/* Phonetics guide */}
-        {effectivePhonetics && (
+        {/* Phonetics guide (in learner's preferred script when available) */}
+        {(helperScriptPhonetics || effectivePhonetics) && (
           <p style={{
             color: 'var(--purple)', fontSize: 'clamp(14px, 2.5vw, 18px)',
-            fontWeight: '600', fontStyle: 'italic',
-            margin: '0 0 18px', letterSpacing: '1px',
+            fontWeight: '600', fontStyle: helperScriptPhonetics ? 'normal' : 'italic',
+            margin: '0 0 18px', letterSpacing: helperScriptPhonetics ? '0' : '1px',
           }}>
-            🗣 {effectivePhonetics}
+            🗣 {helperScriptPhonetics || effectivePhonetics}
           </p>
         )}
-        {!effectivePhonetics && <div style={{ marginBottom: 18 }} />}
+        {!(helperScriptPhonetics || effectivePhonetics) && <div style={{ marginBottom: 18 }} />}
         {/* Listen button */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
           <ListenButton phrase={nativeHeadline || cleanPhrase} displayPhrase={nativeHeadline} language={language} size={48} />
-          <span style={{ color: 'var(--text-secondary)', fontSize: '13px', fontWeight: '500' }}>Tap to hear pronunciation</span>
+          <span style={{ color: 'var(--text-secondary)', fontSize: '13px', fontWeight: '500' }}>{pt.tapToHear}</span>
         </div>
       </div>
 

@@ -21,6 +21,7 @@ function cleanTextForSpeech(text) {
  */
 export async function startRecording({
   language = "kannada",
+  phrase = "",
   onRecordingComplete,
   onTranscriptionSuccess,
   onError,
@@ -124,17 +125,28 @@ export async function startRecording({
       const base64Data = resultStr.split(",")[1];
 
       try {
-        const response = await fetch(`${FLASK_BASE_URL}/transcribe`, {
+        const flaskUrl = getFlaskUrl();
+        const useAssess = Boolean(phrase && phrase.trim());
+        const endpoint = useAssess ? `${flaskUrl}/assess` : `${flaskUrl}/transcribe`;
+        const payload = useAssess
+          ? {
+              audio_base64: base64Data,
+              phrase: phrase.trim(),
+              language: language.toLowerCase(),
+            }
+          : {
+              audio_base64: base64Data,
+              language: language.toLowerCase(),
+            };
+
+        const response = await fetch(endpoint, {
           method: "POST",
           headers: { 
             "Content-Type": "application/json", 
             "Bypass-Tunnel-Reminder": "true",
             "ngrok-skip-browser-warning": "true" 
           },
-          body: JSON.stringify({
-            audio_base64: base64Data,
-            language: language.toLowerCase()
-          })
+          body: JSON.stringify(payload)
         });
 
         if (!response.ok) {
@@ -143,14 +155,14 @@ export async function startRecording({
         }
 
         const data = await response.json();
-        const recognizedText = data.text?.trim() || "";
+        const recognizedText = (useAssess ? data.transcription : data.text)?.trim() || "";
 
         if (!recognizedText) {
           onError?.("ಧ್ವನಿ ಕೇಳಿಸಲಿಲ್ಲ (Could not hear speech clearly). Please try speaking again closer to the mic.");
           return;
         }
 
-        onTranscriptionSuccess?.(recognizedText);
+        onTranscriptionSuccess?.(recognizedText, useAssess ? data : null);
       } catch (err) {
         console.warn("[audioService] Transcription error:", err);
         const isNetworkErr = err.name === "TypeError" || err.message?.includes("fetch");

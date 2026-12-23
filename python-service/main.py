@@ -7,7 +7,8 @@ import io
 import tempfile
 from gtts import gTTS
 from transcription import transcribe
-from pronunciation import assess
+from pronunciation import assess, get_ai_tip_with_meta
+import time
 
 app = Flask(__name__)
 
@@ -141,14 +142,21 @@ def assess_audio():
         transcription = transcribe(preprocessed_path, language, phrase=phrase, phonetics=phonetics)
 
         
-        # 3. Local scoring + optional AI tip (safe fallback if Gemini rate-limited)
-        accuracy, word_breakdown, ai_tip = assess(transcription, phrase, phonetics, language)
+        # 3. Local scoring + deterministic tip immediately (never waits for Gemini)
+        t_score_start = time.perf_counter()
+        accuracy, word_breakdown, ai_tip = assess(
+            transcription, phrase, phonetics, language, include_ai_tip=False
+        )
+        score_elapsed_ms = round((time.perf_counter() - t_score_start) * 1000, 2)
+        print(f"[ASSESS] score_elapsed_ms={score_elapsed_ms} accuracy={accuracy} language={language}")
 
         return jsonify({
             'transcription': transcription,
             'accuracy': accuracy,
             'word_breakdown': word_breakdown,
-            'ai_tip': ai_tip
+            'ai_tip': ai_tip,
+            'deterministic_tip': ai_tip,
+            'score_elapsed_ms': score_elapsed_ms,
         })
     except Exception as e:
         import traceback
@@ -235,12 +243,12 @@ def transcribe_audio():
 
 
 EDGE_VOICES = {
-    "kannada": "kn-IN-GaganNeural",
+    "kannada": "kn-IN-SapnaNeural",
     "tamil": "ta-IN-PallaviNeural",
     "telugu": "te-IN-MohanNeural",
     "malayalam": "ml-IN-MidhunNeural",
-    "tulu": "kn-IN-GaganNeural",
-    "kodava": "kn-IN-GaganNeural",
+    "tulu": "kn-IN-SapnaNeural",
+    "kodava": "kn-IN-SapnaNeural",
     "english": "en-IN-NeerjaNeural",
 }
 
@@ -261,8 +269,23 @@ def text_to_speech():
     if not cleaned_phrase:
         cleaned_phrase = phrase
 
-    # 1. Primary: High-fidelity Studio Neural TTS via edge-tts (Azure Neural Voice, 100% free, natural accent)
-    voice = EDGE_VOICES.get(language, "kn-IN-GaganNeural")
+    # 0. Primary (when SARVAM_API_KEY is configured): Sarvam AI Bulbul v3 TTS
+    try:
+        from sarvam_client import sarvam_tts
+        speaker = (os.environ.get("SARVAM_SPEAKER") or "ishita").strip()
+        sarvam_audio = sarvam_tts(cleaned_phrase, language, speaker=speaker)
+        if sarvam_audio:
+            return send_file(
+                io.BytesIO(sarvam_audio),
+                mimetype='audio/wav',
+                as_attachment=False,
+                download_name='pronunciation.wav'
+            )
+    except Exception as sarvam_err:
+        print(f"[TTS WARN] Sarvam TTS failed ({sarvam_err}), falling back to Edge Neural TTS...")
+
+    # 1. Secondary: High-fidelity Studio Neural TTS via edge-tts (Azure Neural Voice, 100% free, natural accent)
+    voice = EDGE_VOICES.get(language, "kn-IN-SapnaNeural")
     try:
         import asyncio
         import edge_tts
@@ -303,6 +326,135 @@ def text_to_speech():
     except Exception as e:
         print(f"[TTS ERROR] gTTS generation failed: {e}")
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/tip', methods=['POST', 'OPTIONS'])
+def generate_tip():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+
+    if not request.is_json:
+        return jsonify({'error': 'Request body must be JSON'}), 400
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Request body must be a JSON object'}), 400
+
+    MAX_TEXT_LEN = 500
+    MAX_WORDS = 50
+
+    expected = data.get('expected')
+    transcription = data.get('transcription', '')
+    language = data.get('language', 'kannada')
+    deterministic_tip = data.get('deterministic_tip')
+    word_breakdown = data.get('word_breakdown')
+
+    if not isinstance(expected, str) or not expected.strip() or len(expected) > MAX_TEXT_LEN:
+        return jsonify({'error': f'expected must be a nonempty string up to {MAX_TEXT_LEN} chars'}), 400
+    if not isinstance(transcription, str) or len(transcription) > MAX_TEXT_LEN:
+        return jsonify({'error': f'transcription must be a string up to {MAX_TEXT_LEN} chars'}), 400
+    if not isinstance(language, str) or not language.strip() or len(language) > 40:
+        return jsonify({'error': 'language must be a valid string'}), 400
+    if deterministic_tip is not None and (not isinstance(deterministic_tip, str) or len(deterministic_tip) > MAX_TEXT_LEN):
+        return jsonify({'error': f'deterministic_tip must be a string up to {MAX_TEXT_LEN} chars'}), 400
+    if not isinstance(word_breakdown, list) or len(word_breakdown) > MAX_WORDS:
+        return jsonify({'error': f'word_breakdown must be a list of at most {MAX_WORDS} items'}), 400
+
+    ai_tip, model_used, failures, tip_elapsed_ms = get_ai_tip_with_meta(
+        expected.strip(),
+        transcription.strip(),
+        word_breakdown,
+        language.strip().lower(),
+        deterministic_tip=deterministic_tip,
+        budget_seconds=14.0,
+    )
+    print(f"[TIP] tip_elapsed_ms={tip_elapsed_ms} model_used={model_used} failures={failures}")
+
+    return jsonify({
+        'ai_tip': ai_tip,
+        'model_used': model_used,
+        'failures': failures,
+        'tip_elapsed_ms': tip_elapsed_ms,
+    })
+
+
+@app.route('/transliterate', methods=['POST', 'OPTIONS'])
+def transliterate_text():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+
+    data = request.get_json(silent=True) or {}
+    text = (data.get('text') or '').strip()
+    source_lang = (data.get('source_lang') or '').strip().lower()
+    target_lang = (data.get('target_lang') or '').strip().lower()
+
+    if not text or not source_lang or not target_lang:
+        return jsonify({'error': 'text, source_lang, and target_lang are required'}), 400
+
+    try:
+        from indic_transliteration import sanscript
+        from indic_transliteration.sanscript import transliterate
+
+        script_map = {
+            'kannada': sanscript.KANNADA,
+            'tulu': sanscript.KANNADA,
+            'kodava': sanscript.KANNADA,
+            'tamil': sanscript.TAMIL,
+            'telugu': sanscript.TELUGU,
+            'malayalam': sanscript.MALAYALAM,
+            'hindi': sanscript.DEVANAGARI,
+            'iast': sanscript.IAST,
+            'itrans': sanscript.ITRANS,
+        }
+        src_script = script_map.get(source_lang)
+        tgt_script = script_map.get(target_lang)
+        if not src_script or not tgt_script:
+            return jsonify({'transliterated': text})
+
+        out = transliterate(text, src_script, tgt_script)
+        return jsonify({'transliterated': out})
+    except Exception as e:
+        return jsonify({'error': str(e), 'transliterated': text}), 500
+
+
+@app.route('/agent/chat', methods=['POST', 'OPTIONS'])
+def agent_chat():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+
+    data = request.get_json(silent=True) or {}
+    message = (data.get('message') or '').strip()
+    if not message:
+        return jsonify({'error': 'message must be a nonempty string'}), 400
+
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
+    api_key = (os.environ.get('SARVAM_API_KEY') or '').strip()
+    if not api_key:
+        return jsonify({'error': 'SARVAM_API_KEY is not configured'}), 503
+
+    scenario_context = (data.get('scenarioContext') or (
+        "You are Ananya, a friendly 20-year-old college student in Karnataka meeting a new student "
+        "near the college veranda at 9 AM. Speak warm, natural everyday Kannada in 1-2 short sentences."
+    )).strip()
+
+    try:
+        from sarvamai import SarvamAI
+
+        client = SarvamAI(api_subscription_key=api_key)
+        response = client.chat.completions(
+            model="sarvam-105b-conversations",
+            messages=[
+                {"role": "system", "content": scenario_context},
+                {"role": "user", "content": message},
+            ],
+        )
+        reply = response.choices[0].message.content.strip()
+        return jsonify({'reply': reply, 'model': 'sarvam-105b-conversations'})
+    except Exception as e:
+        safe_e = str(e).encode('ascii', 'backslashreplace').decode('ascii')
+        print(f"[SARVAM AGENT ERROR] {safe_e}")
+        return jsonify({'error': 'Sarvam chat request failed', 'details': safe_e}), 502
 
 
 @app.route('/', methods=['GET', 'OPTIONS'])

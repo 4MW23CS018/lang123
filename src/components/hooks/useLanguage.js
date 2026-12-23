@@ -26,6 +26,7 @@ export function useLanguage() {
 
   const setLanguage = (lang) => {
     localStorage.setItem(LS_KEY, lang);
+    localStorage.setItem("selectedLanguage", lang); // read by Dashboard, Chat and Roleplay
     setLanguageState(lang);
     // Persist to Convex so it survives across devices
     if (userId) {
