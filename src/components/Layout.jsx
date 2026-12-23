@@ -108,14 +108,14 @@ export default function Layout({ children }) {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-base)', transition: 'background 0.3s ease' }}>
-      {/* Top Navigation Bar */}
-      <nav style={{
-        position: 'sticky', top: 0, zIndex: 100,
-        background: isDark ? 'rgba(15,15,26,0.92)' : 'rgba(250,248,245,0.95)',
-        backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
-        borderBottom: '1px solid var(--border-subtle)',
-        transition: 'background 0.3s ease',
-      }}>
+      {/* Floating Glass Top Navigation Bar */}
+      <nav
+        className="glass-nav"
+        style={{
+          position: 'sticky', top: 10, zIndex: 100,
+          transition: 'background 0.3s ease',
+        }}
+      >
         <div 
           className="app-top-nav-inner"
           style={{

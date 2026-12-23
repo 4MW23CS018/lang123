@@ -2,6 +2,7 @@ import React, { useState, useRef, useMemo, useEffect, useCallback } from "react"
 import PhraseNode from "./PhraseNode";
 import TreeConnections from "./TreeConnections";
 import TreeControls from "./TreeControls";
+import MobileBranchList from "./MobileBranchList";
 import { GitFork, ChevronRight, Sparkles, Lock, Unlock, CheckCircle2, Trophy, Compass } from "lucide-react";
 
 /**
@@ -124,7 +125,10 @@ export default function PhraseTree({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [isMobileMode, setIsMobileMode] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < 860
+    () => typeof window !== "undefined" && window.innerWidth < 768
+  );
+  const [isCompactMobile, setIsCompactMobile] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 768
   );
 
   const roots = categoryTree?.roots || [];
@@ -137,9 +141,9 @@ export default function PhraseTree({
   // Check window size on mount and resize to auto-switch mobile mode
   useEffect(() => {
     const checkWidth = () => {
-      if (window.innerWidth < 860) {
-        setIsMobileMode(true);
-      }
+      const narrow = window.innerWidth < 768;
+      setIsCompactMobile(narrow);
+      if (narrow) setIsMobileMode(true);
     };
     checkWidth();
     window.addEventListener("resize", checkWidth);
@@ -283,6 +287,18 @@ export default function PhraseTree({
           </button>
         )}
       </div>
+    );
+  }
+
+  // --- PHONE COMPACT VIEW (< 768px): One branch level at a time ---
+  if (isCompactMobile) {
+    return (
+      <MobileBranchList
+        categoryTree={categoryTree}
+        category={category}
+        language={language}
+        onSelectNode={onSelectNode}
+      />
     );
   }
 

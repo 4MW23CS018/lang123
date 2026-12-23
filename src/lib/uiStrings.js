@@ -7,7 +7,17 @@ export const HELPER_LANGUAGES = [
   { code: "ta", label: "Tamil", script: "தமிழ்", emoji: "🟠" },
   { code: "te", label: "Telugu", script: "తెలుగు", emoji: "🔵" },
   { code: "hi", label: "Hindi", script: "हिन्दी", emoji: "🇮🇳" },
+  { code: "ml", label: "Malayalam", script: "മലയാളം", emoji: "🟢", partial: true },
 ];
+
+export const BACK_LABELS = {
+  English: "Back",
+  Kannada: "ಹಿಂದೆ",
+  Tamil: "பின்",
+  Telugu: "వెనుకకు",
+  Malayalam: "പിന്നിലേക്ക്",
+  Hindi: "पीछे",
+};
 
 export const UI_STRINGS = {
   English: {
