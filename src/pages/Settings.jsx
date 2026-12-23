@@ -364,7 +364,7 @@ export default function Settings() {
         return (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 12 }}>
             {FRAMES.map((f) => {
-              const isOwned = unlockedBorders.includes(f.id);
+              const isOwned = Boolean(f.isDefault || f.price === 0 || unlockedBorders.includes(f.id));
               const isEquipped = equippedBorderId === f.id;
               return (
                 <div
@@ -446,7 +446,7 @@ export default function Settings() {
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {BANNERS.map((b) => {
-              const isOwned = unlockedBanners.includes(b.id);
+              const isOwned = Boolean(b.isDefault || b.price === 0 || unlockedBanners.includes(b.id));
               const isEquipped = equippedBannerId === b.id;
               return (
                 <div
