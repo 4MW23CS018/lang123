@@ -2,8 +2,8 @@ import { getFlaskUrl } from "../lib/flaskConfig";
 import React, { useState, useRef, useEffect } from 'react';
 import { useAction, useQuery, useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
-import { Mic, Square, Volume2, User, Bot, RotateCcw, Send, AlertCircle, Sparkles } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Mic, Square, Volume2, User, Bot, RotateCcw, Send, AlertCircle, Sparkles, ArrowLeft } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 
 const SCENARIOS = [
   { id: 'cafe', title: 'Ordering Coffee', context: 'You are a barista at a local cafe in Bangalore. I am a customer ordering a filter coffee.' },
@@ -12,6 +12,7 @@ const SCENARIOS = [
 ];
 
 export default function Roleplay() {
+  const navigate = useNavigate();
   const userId = localStorage.getItem('userId') || 'guest';
   const language = localStorage.getItem('selectedLanguage') || 'Kannada';
   
@@ -257,13 +258,34 @@ export default function Roleplay() {
   };
 
   return (
-    <div style={{ maxWidth: 840, margin: '0 auto', padding: '24px 20px', minHeight: 'calc(100vh - 140px)', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ maxWidth: 840, margin: '0 auto', padding: '28px 16px 96px', minHeight: 'calc(100vh - 140px)', display: 'flex', flexDirection: 'column' }}>
       
+      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="glass-pill"
+          style={{
+            minHeight: 40,
+            padding: '0 14px',
+            color: 'var(--text-primary)',
+            fontSize: 13,
+            fontWeight: 700,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            cursor: 'pointer',
+          }}
+        >
+          <ArrowLeft size={16} /> Back
+        </button>
+      </div>
+
       <div style={{ textAlign: 'center', marginBottom: 20 }}>
         <h1 style={{ fontSize: 28, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px' }}>
           Voice <span style={{ color: 'var(--purple)' }}>Roleplay</span>
         </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 14, margin: 0 }}>
           Practice real-world South Indian language conversations with audio & AI.
         </p>
       </div>
@@ -275,7 +297,9 @@ export default function Roleplay() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '14px 18px',
+          flexWrap: 'wrap',
+          gap: 12,
+          padding: '14px 16px',
           background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(244, 63, 94, 0.1) 100%)',
           border: '1.5px solid var(--purple)',
           borderRadius: 16,
@@ -288,21 +312,21 @@ export default function Roleplay() {
         onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
         onMouseLeave={e => e.currentTarget.style.transform = 'none'}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--purple)', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 220px', minWidth: 0 }}>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--purple)', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 20, flexShrink: 0 }}>
             ☕
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 10, fontWeight: 900, background: 'var(--purple)', color: '#fff', padding: '2px 8px', borderRadius: 999 }}>VISUAL NOVEL</span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 10, fontWeight: 900, background: 'var(--purple)', color: '#fff', padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap' }}>VISUAL NOVEL</span>
               <strong style={{ fontSize: 14 }}>Chapter 1: A Stranger in Town</strong>
             </div>
-            <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
               Interactive voice-first story at Old Town Café. Speak in {language} to order!
             </p>
           </div>
         </div>
-        <div style={{ background: 'var(--purple)', color: '#fff', padding: '6px 14px', borderRadius: 10, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ background: 'var(--purple)', color: '#fff', padding: '8px 14px', borderRadius: 10, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', flexShrink: 0 }}>
           Play Story ↗
         </div>
       </Link>
