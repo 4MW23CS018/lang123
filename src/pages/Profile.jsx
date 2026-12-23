@@ -8,7 +8,7 @@ import {
   Sliders, Globe, RefreshCw, X, ShoppingBag, Server, Wifi
 } from "lucide-react";
 import { FRAMES, BANNERS } from "../lib/cosmetics";
-import { SOUTH_INDIAN_LANGUAGES, useLanguage } from "../components/hooks/useLanguage";
+import { SOUTH_INDIAN_LANGUAGES, HIDDEN_HELPER_LANGUAGES, getLocalizedLanguageName, useLanguage } from "../components/hooks/useLanguage";
 import { useUiLanguage } from "../components/hooks/useUiLanguage";
 import { HELPER_LANGUAGES } from "../lib/uiStrings";
 import shopGemIcon from "../assets/shop-gem.png";
@@ -552,32 +552,20 @@ export default function Profile() {
           Customize Profile Modal / Wardrobe
           ═══════════════════════════════════════════════════════════════ */}
       {modalOpen && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 9999,
-          background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(8px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
-        }}>
-          <div style={{
-            background: 'var(--bg-card)', border: '1px solid var(--border-default)',
-            borderRadius: 24, width: '100%', maxWidth: 540, maxHeight: '90vh',
-            overflow: 'hidden', display: 'flex', flexDirection: 'column',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-            animation: 'fadeUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
-          }}>
+        <div className="glass-modal-backdrop">
+          <div className="glass-modal">
             {/* Modal Header */}
-            <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              padding: '18px 24px', borderBottom: '1px solid var(--border-subtle)'
-            }}>
+            <div className="glass-modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Palette size={20} color="var(--accent)" />
                 <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>Customize Profile</h2>
               </div>
               <button 
                 onClick={() => setModalOpen(false)}
+                aria-label="Close"
                 style={{
-                  background: 'none', border: 'none', color: 'var(--text-muted)',
-                  cursor: 'pointer', padding: 6, borderRadius: 8, display: 'flex'
+                  background: 'var(--glass-surface-bg)', border: '1px solid var(--glass-border)',
+                  color: 'var(--text-primary)', cursor: 'pointer', padding: 6, borderRadius: 10, display: 'flex'
                 }}
               >
                 <X size={18} />
@@ -585,27 +573,18 @@ export default function Profile() {
             </div>
 
             {/* Modal Tabs */}
-            <div style={{
-              display: 'flex', borderBottom: '1px solid var(--border-subtle)',
-              padding: '0 16px', background: 'var(--bg-elevated)'
-            }}>
+            <div className="glass-modal-tabs">
               {[
                 { id: "avatar", label: "Avatar Photo" },
                 { id: "frames", label: "Avatar Frames" },
                 { id: "banners", label: "Profile Banners" },
-                { id: "language", label: "Best Language" },
+                { id: "language", label: "Languages" },
                 { id: "server", label: "AI Speech Server" },
               ].map(t => (
                 <button
                   key={t.id}
                   onClick={() => setModalTab(t.id)}
-                  style={{
-                    padding: '12px 14px', border: 'none', background: 'none',
-                    color: modalTab === t.id ? 'var(--accent)' : 'var(--text-muted)',
-                    fontWeight: modalTab === t.id ? 800 : 600, fontSize: 13,
-                    borderBottom: modalTab === t.id ? '2px solid var(--accent)' : '2px solid transparent',
-                    cursor: 'pointer', transition: 'all 0.2s'
-                  }}
+                  className={`glass-modal-tab${modalTab === t.id ? ' glass-modal-tab--active' : ''}`}
                 >
                   {t.label}
                 </button>
@@ -613,7 +592,7 @@ export default function Profile() {
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '20px 24px', overflowY: 'auto', flex: 1 }}>
+            <div className="glass-modal-body">
               
               {/* TAB 1: AVATAR PHOTO */}
               {modalTab === "avatar" && (
@@ -815,46 +794,66 @@ export default function Profile() {
                 </div>
               )}
 
-              {/* TAB 4: BEST LANGUAGE */}
+              {/* TAB 4: LANGUAGES */}
               {modalTab === "language" && (
                 <div>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '0 0 16px' }}>
-                    Choose your primary focus language to highlight on your profile:
+                  <h3 style={{ color: 'var(--text-primary)', fontSize: 15, fontWeight: 800, margin: '0 0 4px' }}>
+                    I&apos;m learning
+                  </h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '0 0 14px' }}>
+                    Choose your primary focus language to highlight on your profile.
                   </p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
                     {SOUTH_INDIAN_LANGUAGES.map(l => {
                       const isSelected = currentLang === l.label;
+                      const localizedName = getLocalizedLanguageName(l.label, uiLanguage);
                       return (
                         <button
                           key={l.code}
                           onClick={() => handleSelectLanguage(l.label)}
+                          className={`glass-tile${isSelected ? ' glass-tile-selected' : ''}`}
                           style={{
-                            padding: '12px 14px', borderRadius: 14,
-                            background: isSelected ? 'var(--accent-bg)' : 'var(--bg-elevated)',
-                            border: `2px solid ${isSelected ? 'var(--accent)' : 'var(--border-subtle)'}`,
-                            color: isSelected ? 'var(--accent)' : 'var(--text-primary)',
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
+                            padding: '12px 14px',
                           }}
                         >
                           <div>
-                            <div style={{ fontSize: 14, fontWeight: 700 }}>
-                              {l.emoji} {l.label}
+                            <div style={{ fontSize: 16, fontWeight: 800, color: isSelected ? 'var(--accent)' : 'var(--text-primary)', lineHeight: 1.35 }}>
+                              {l.emoji} {localizedName}
                             </div>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                               {l.script}
                             </div>
                           </div>
-                          {isSelected && <Check size={16} color="var(--accent)" />}
+                          {isSelected && <Check size={18} color="var(--accent)" />}
                         </button>
                       );
                     })}
                   </div>
 
-                  <div style={{ height: 1, background: 'var(--border-subtle)', margin: '20px 0' }} />
+                  <div style={{ height: 1, background: 'var(--glass-divider)', margin: '20px 0' }} />
 
-                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '0 0 12px' }}>
-                    <strong>Language used to learn other languages:</strong> Choose the language you are most comfortable with for explanations and translations.
+                  <h3 style={{ color: 'var(--text-primary)', fontSize: 15, fontWeight: 800, margin: '0 0 4px' }}>
+                    Explain things in
+                  </h3>
+                  {HIDDEN_HELPER_LANGUAGES.includes(uiLanguage) && (
+                    <div
+                      style={{
+                        marginBottom: 12,
+                        padding: "10px 12px",
+                        borderRadius: 12,
+                        background: "rgba(245, 158, 11, 0.14)",
+                        border: "1px solid rgba(245, 158, 11, 0.35)",
+                        color: "var(--text-primary)",
+                        fontSize: 13,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <strong>{uiLanguage}</strong> is no longer available as a helping language, so explanations are shown in English. Please choose another helping language below.
+                    </div>
+                  )}
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '0 0 14px' }}>
+                    Choose the language you are most comfortable with for explanations and translations.
                   </p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
                     {HELPER_LANGUAGES.map(l => {
@@ -863,24 +862,26 @@ export default function Profile() {
                         <button
                           key={`ui-${l.code}`}
                           onClick={() => handleSelectUiLanguage(l.label)}
+                          className={`glass-tile${isSelected ? ' glass-tile-selected' : ''}`}
                           style={{
-                            padding: '12px 14px', borderRadius: 14,
-                            background: isSelected ? 'var(--accent-bg)' : 'var(--bg-elevated)',
-                            border: `2px solid ${isSelected ? 'var(--accent)' : 'var(--border-subtle)'}`,
-                            color: isSelected ? 'var(--accent)' : 'var(--text-primary)',
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
+                            padding: '12px 14px',
                           }}
                         >
                           <div>
-                            <div style={{ fontSize: 14, fontWeight: 700 }}>
+                            <div style={{ fontSize: 14, fontWeight: 700, color: isSelected ? 'var(--accent)' : 'var(--text-primary)' }}>
                               {l.emoji} {l.label}
                             </div>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                               {l.script}
                             </div>
+                            {l.partial && (
+                              <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--amber)', marginTop: 3 }}>
+                                Some text in English
+                              </div>
+                            )}
                           </div>
-                          {isSelected && <Check size={16} color="var(--accent)" />}
+                          {isSelected && <Check size={18} color="var(--accent)" />}
                         </button>
                       );
                     })}
@@ -1026,11 +1027,8 @@ export default function Profile() {
             </div>
 
             {/* Modal Footer with Link to Shop */}
-            <div style={{
-              padding: '14px 24px', borderTop: '1px solid var(--border-subtle)',
-              background: 'var(--bg-elevated)', display: 'flex', alignItems: 'center', justifyContent: 'space-between'
-            }}>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            <div className="glass-modal-footer">
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                 💎 Balance: <strong>{user.gems || 0} Gems</strong>
               </span>
               <button
