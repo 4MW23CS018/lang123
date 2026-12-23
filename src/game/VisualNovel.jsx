@@ -46,18 +46,6 @@ const ANANYA_EXPRESSIONS = {
 const SCENE_BACKGROUND = "/game/backgrounds/kannada/background_kannada1.webp";
 
 /**
- * Maps existing ConversationController evaluation result to Ananya's expression state.
- * Reuses the existing intent & success classification without adding a second scoring system.
- */
-function mapAssessmentToExpression(evaluation) {
-  if (!evaluation) return "neutral";
-  if (!evaluation.success || evaluation.intent === "unclear") return "sad";
-  if (evaluation.intent === "order_coffee" || evaluation.targetNode === "success") return "happy";
-  if (evaluation.intent === "greeting" || evaluation.intent === "ask_help") return "thoughtful";
-  return "neutral";
-}
-
-/**
  * Character portrait component with position and active speaking state.
  * Renders Ananya using the transparent WebP expression sprites at consistent scale/position.
  */
@@ -159,7 +147,6 @@ export default function VisualNovel() {
   const [lastTranscript, setLastTranscript] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [hasCompletedCelebrated, setHasCompletedCelebrated] = useState(false);
   // Reusable expression state for Ananya: neutral | happy | thoughtful | sad
   const [ananyaExpression, setAnanyaExpression] = useState("neutral");
   const [assessmentFeedback, setAssessmentFeedback] = useState(null);
@@ -441,27 +428,6 @@ export default function VisualNovel() {
     if (activeRecorderRef.current) {
       activeRecorderRef.current.stop();
       activeRecorderRef.current = null;
-    }
-  };
-
-  // Choice button handler
-  const handleChoice = (choiceId) => {
-    const choice = (node.choices || []).find(c => c.id === choiceId);
-    if (!choice) return;
-
-    if (choice.intent === "order_coffee") {
-      handleLearnerInput("ಒಂದು ಕಾಫಿ ಬೇಕು");
-    } else if (choice.intent === "ask_help") {
-      handleLearnerInput("ಸಹಾಯ ಬೇಕು");
-    } else if (choice.intent === "greeting") {
-      handleLearnerInput("ನಮಸ್ಕಾರ");
-    } else {
-      const nextState = engine.choose(choiceId);
-      saveEngineState(new SceneEngine(chapter01, nextState));
-      const targetNode = chapter01.scenes[nextState.sceneId].nodes[choice.next];
-      if (targetNode?.text) {
-        handlePlayAudio(targetNode.text);
-      }
     }
   };
 
