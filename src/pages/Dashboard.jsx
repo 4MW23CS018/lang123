@@ -256,7 +256,7 @@ export default function Dashboard() {
       </div>
 
       {/* Two-col layout: daily goal + level progress */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 12, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 24 }}>
         {/* Daily Goal */}
         <div className="glass-panel" style={{
           padding: '22px 20px',

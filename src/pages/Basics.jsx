@@ -503,8 +503,8 @@ function BasicsContent({ language }) {
             style={{
               display: "grid",
               gridTemplateColumns:
-                "repeat(auto-fill, minmax(min(100%, 145px), 1fr))",
-              gap: 10,
+                "repeat(auto-fill, minmax(min(100%, 180px), 1fr))",
+              gap: 14,
             }}
           >
             {items.map((item) => (
