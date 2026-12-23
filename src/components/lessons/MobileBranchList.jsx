@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -259,8 +259,8 @@ export default function MobileBranchList({
 }) {
   const { uiLanguage } = useUiLanguage();
   const lt = getUiStrings(uiLanguage).lessons;
-  const roots = categoryTree?.roots || [];
-  const allNodes = categoryTree?.allNodes || [];
+  const roots = useMemo(() => categoryTree?.roots || [], [categoryTree]);
+  const allNodes = useMemo(() => categoryTree?.allNodes || [], [categoryTree]);
   const categoryColor = category?.color || "#22c55e";
 
   const storageKey = `lb_mobile_tree_${language}_${category?.id || "default"}`;
@@ -272,7 +272,9 @@ export default function MobileBranchList({
       if (saved.rootKey && roots.some((r) => r.nodeKey === saved.rootKey)) {
         return saved.rootKey;
       }
-    } catch {}
+    } catch {
+      // Ignore unavailable or malformed sessionStorage.
+    }
     return roots[0]?.nodeKey || null;
   });
 
@@ -280,18 +282,11 @@ export default function MobileBranchList({
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || "{}");
       if (Array.isArray(saved.branchStack)) return saved.branchStack;
-    } catch {}
+    } catch {
+      // Ignore unavailable or malformed sessionStorage.
+    }
     return [];
   });
-
-  // Ensure activeRootKey stays valid when category changes
-  useEffect(() => {
-    if (!roots.length) return;
-    if (!activeRootKey || !roots.some((r) => r.nodeKey === activeRootKey)) {
-      setActiveRootKey(roots[0].nodeKey);
-      setBranchStack([]);
-    }
-  }, [roots, activeRootKey]);
 
   // Persist tree, branch & scroll position
   useEffect(() => {
@@ -304,7 +299,9 @@ export default function MobileBranchList({
           scrollY: window.scrollY || 0,
         })
       );
-    } catch {}
+    } catch {
+      // Ignore quota/privacy mode errors in sessionStorage.
+    }
   }, [storageKey, activeRootKey, branchStack]);
 
   // Restore scroll position once on mount
@@ -316,7 +313,9 @@ export default function MobileBranchList({
       if (typeof saved.scrollY === "number" && saved.scrollY > 0) {
         requestAnimationFrame(() => window.scrollTo(0, saved.scrollY));
       }
-    } catch {}
+    } catch {
+      // Ignore unavailable or malformed sessionStorage.
+    }
   }, [storageKey]);
 
   // Handle phone Back button to pop one branch level before leaving page
@@ -360,7 +359,9 @@ export default function MobileBranchList({
     setBranchStack((prev) => [...prev, node.nodeKey]);
     try {
       window.history.pushState({ mobileBranch: node.nodeKey }, "");
-    } catch {}
+    } catch {
+      // Ignore history API restrictions.
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -369,7 +370,9 @@ export default function MobileBranchList({
     if (window.history.state?.mobileBranch) {
       try {
         window.history.back();
-      } catch {}
+      } catch {
+        // Ignore history API restrictions.
+      }
     }
   };
 
@@ -383,7 +386,9 @@ export default function MobileBranchList({
           scrollY: window.scrollY || 0,
         })
       );
-    } catch {}
+    } catch {
+      // Ignore quota/privacy mode errors in sessionStorage.
+    }
     onSelectNode(node);
   };
 
