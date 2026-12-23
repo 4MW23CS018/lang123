@@ -336,7 +336,8 @@ export default function Layout({ children }) {
                 right: 0,
                 bottom: 0,
                 width: 'min(86vw, 360px)',
-                background: isDark ? '#10121e' : '#ffffff',
+                background: 'var(--glass-solid-fallback)',
+                color: 'var(--text-primary)',
                 borderLeft: '1px solid var(--border-default)',
                 boxShadow: '-12px 0 36px rgba(0, 0, 0, 0.45)',
                 zIndex: 9999,
@@ -406,6 +407,7 @@ export default function Layout({ children }) {
                         width: 42,
                         height: 42,
                         borderRadius: '50%',
+                        overflow: 'hidden',
                         background: 'linear-gradient(135deg, var(--accent) 0%, #3b82f6 100%)',
                         display: 'flex',
                         alignItems: 'center',
@@ -415,7 +417,15 @@ export default function Layout({ children }) {
                         fontSize: 17,
                         flexShrink: 0,
                       }}>
-                        {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                        {user.avatarUrl ? (
+                          <img
+                            src={user.avatarUrl}
+                            alt={user.name || 'User avatar'}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        ) : (
+                          user.name ? user.name.charAt(0).toUpperCase() : 'U'
+                        )}
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <p style={{ margin: 0, fontSize: 14.5, fontWeight: 750, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
