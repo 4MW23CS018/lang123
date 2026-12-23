@@ -93,7 +93,6 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
     const srcLang = effectivePhonetics ? "iast" : (language || "").toLowerCase();
     const tgtLang = (uiLanguage || "English").toLowerCase();
     if (!srcText || tgtLang === "english" || tgtLang === (language || "").toLowerCase()) {
-      setHelperScriptPhonetics("");
       return;
     }
 
@@ -125,7 +124,7 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
     return () => {
       cancelled = true;
     };
-  }, [nativeHeadline, cleanPhrase, language, uiLanguage]);
+  }, [effectivePhonetics, nativeHeadline, cleanPhrase, language, uiLanguage]);
 
   // Manage object URL for recorded audio preview
   useEffect(() => {
@@ -150,20 +149,28 @@ export default function SpeechRecorder({ phrase, displayPhrase, language, userId
           if (mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
           }
-        } catch {}
+        } catch {
+          // Recorder may already be stopped during unmount cleanup.
+        }
         try {
           mediaRecorderRef.current.stream?.getTracks().forEach((t) => t.stop());
-        } catch {}
+        } catch {
+          // Media tracks may already be released.
+        }
       }
       if (abortControllerRef.current) {
         try {
           abortControllerRef.current.abort();
-        } catch {}
+        } catch {
+          // Abort on an already-settled request is safe to ignore.
+        }
       }
       if (tipAbortRef.current) {
         try {
           tipAbortRef.current.abort();
-        } catch {}
+        } catch {
+          // Abort on an already-settled tip request is safe to ignore.
+        }
       }
     };
   }, []);

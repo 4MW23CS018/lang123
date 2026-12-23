@@ -10,22 +10,28 @@ const memCache = new Map();
  */
 export function useTransliteration({ text, phonetics, sourceLang, uiLanguage }) {
   const [result, setResult] = useState("");
+  const srcLang = (sourceLang || "").toLowerCase();
+  const tgtLang = (uiLanguage || "English").toLowerCase();
+  const srcText = (phonetics || text || "").trim();
+  const useIast = Boolean(phonetics && phonetics.trim());
+  const shouldTransliterate = Boolean(
+    srcText && tgtLang !== "english" && tgtLang !== srcLang
+  );
 
   useEffect(() => {
-    const srcLang = (sourceLang || "").toLowerCase();
-    const tgtLang = (uiLanguage || "English").toLowerCase();
-    const srcText = (phonetics || text || "").trim();
-    const useIast = Boolean(phonetics && phonetics.trim());
-
-    if (!srcText || tgtLang === "english" || tgtLang === srcLang) {
-      setResult("");
+    if (!shouldTransliterate) {
       return;
     }
 
     const cacheKey = `${tgtLang}:${useIast ? "iast" : srcLang}:${srcText.toLowerCase()}`;
     if (memCache.has(cacheKey)) {
-      setResult(memCache.get(cacheKey));
-      return;
+      let cancelled = false;
+      Promise.resolve().then(() => {
+        if (!cancelled) setResult(memCache.get(cacheKey));
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     let cancelled = false;
@@ -57,7 +63,10 @@ export function useTransliteration({ text, phonetics, sourceLang, uiLanguage }) 
     return () => {
       cancelled = true;
     };
-  }, [text, phonetics, sourceLang, uiLanguage]);
+  }, [shouldTransliterate, srcText, srcLang, tgtLang, useIast]);
+
+  return shouldTransliterate ? result : "";
+}
 
   return result;
 }
