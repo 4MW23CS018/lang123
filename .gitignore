@@ -40,3 +40,16 @@ python-service/.vercel-test-deps/
 *.njsproj
 *.sln
 *.sw?
+
+# Scratch & generated QR assets
+scratch/
+public/langbridge-qr*.png
+ngrok.exe
+ngrok.yml
+
+
+# Python bytecode & local exports
+__pycache__/
+*.pyc
+assessments.jsonl
+lessons.jsonl

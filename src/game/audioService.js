@@ -1,10 +1,11 @@
+import { getFlaskUrl } from "../lib/flaskConfig";
 /**
  * audioService.js
  * Browser MediaRecorder integration with Flask Faster-Whisper endpoint (localhost:5000)
  * and gTTS / SpeechSynthesis fallback.
  */
 
-const FLASK_BASE_URL = import.meta.env.VITE_FLASK_URL || "http://localhost:5000";
+const FLASK_BASE_URL = getFlaskUrl();
 
 /**
  * Clean text to remove parenthetical English translations before sending to TTS.
@@ -20,6 +21,7 @@ function cleanTextForSpeech(text) {
  */
 export async function startRecording({
   language = "kannada",
+  phrase = "",
   onRecordingComplete,
   onTranscriptionSuccess,
   onError,
@@ -123,13 +125,28 @@ export async function startRecording({
       const base64Data = resultStr.split(",")[1];
 
       try {
-        const response = await fetch(`${FLASK_BASE_URL}/transcribe`, {
+        const flaskUrl = getFlaskUrl();
+        const useAssess = Boolean(phrase && phrase.trim());
+        const endpoint = useAssess ? `${flaskUrl}/assess` : `${flaskUrl}/transcribe`;
+        const payload = useAssess
+          ? {
+              audio_base64: base64Data,
+              phrase: phrase.trim(),
+              language: language.toLowerCase(),
+            }
+          : {
+              audio_base64: base64Data,
+              language: language.toLowerCase(),
+            };
+
+        const response = await fetch(endpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Bypass-Tunnel-Reminder": "true" },
-          body: JSON.stringify({
-            audio_base64: base64Data,
-            language: language.toLowerCase()
-          })
+          headers: { 
+            "Content-Type": "application/json", 
+            "Bypass-Tunnel-Reminder": "true",
+            "ngrok-skip-browser-warning": "true" 
+          },
+          body: JSON.stringify(payload)
         });
 
         if (!response.ok) {
@@ -138,14 +155,14 @@ export async function startRecording({
         }
 
         const data = await response.json();
-        const recognizedText = data.text?.trim() || "";
+        const recognizedText = (useAssess ? data.transcription : data.text)?.trim() || "";
 
         if (!recognizedText) {
           onError?.("ಧ್ವನಿ ಕೇಳಿಸಲಿಲ್ಲ (Could not hear speech clearly). Please try speaking again closer to the mic.");
           return;
         }
 
-        onTranscriptionSuccess?.(recognizedText);
+        onTranscriptionSuccess?.(recognizedText, useAssess ? data : null);
       } catch (err) {
         console.warn("[audioService] Transcription error:", err);
         const isNetworkErr = err.name === "TypeError" || err.message?.includes("fetch");
@@ -258,6 +275,14 @@ export function stopAudioPlayback() {
     currentAudio = null;
   }
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
   }
+}
+
+// Automatically halt any audio or speech synthesis when user navigates back or switches page
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", stopAudioPlayback, { passive: true });
+  window.addEventListener("pagehide", stopAudioPlayback, { passive: true });
 }

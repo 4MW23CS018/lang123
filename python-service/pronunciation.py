@@ -1,3 +1,4 @@
+import os
 from difflib import SequenceMatcher
 import re
 import unicodedata
@@ -192,20 +193,23 @@ def build_deterministic_tip(expected, transcription, word_breakdown, language="k
 
     return f"Keep practicing! Aim to pronounce each syllable of '{expected}'."
 
-def get_ai_tip(expected, transcription, word_breakdown, language, deterministic_tip=None):
+def get_ai_tip_with_meta(expected, transcription, word_breakdown, language, deterministic_tip=None, budget_seconds=7.0):
     """
-    AI tip generator using Gemini (gemini-3.5-flash-lite / gemini-3.8-flash).
-    Falls back directly to the deterministic tip if Gemini is unavailable,
-    rate-limited, or errors out.
+    AI tip generator with server-side wall-clock budget across all Gemini models.
+    Returns (tip_text, model_used, failures, elapsed_ms).
+    Falls back cleanly to deterministic_tip if Gemini is unavailable, errors, or exceeds budget.
     """
+    import time
+    t_start = time.perf_counter()
     fallback_tip = deterministic_tip or build_deterministic_tip(expected, transcription, word_breakdown, language)
+    failures = []
 
-    if not client:
-        return fallback_tip
+    if not os.environ.get("GEMINI_API_KEY") or not client:
+        return fallback_tip, None, failures, round((time.perf_counter() - t_start) * 1000, 2)
 
     mistakes = [w for w in word_breakdown if w.get('status') != 'correct']
     if not mistakes:
-        return fallback_tip
+        return fallback_tip, None, failures, round((time.perf_counter() - t_start) * 1000, 2)
 
     mistakes_str = ", ".join([
         f"Expected '{w['word']}' but heard '{w.get('spoken_as', 'nothing')}'" +
@@ -221,19 +225,36 @@ Mistakes: {mistakes_str}
 
 Give a 1-sentence tip encouraging them and explaining clearly what they said vs what was missed (e.g. if they only said part of the word/phrase). Be direct, concise, and friendly."""
 
-    for model_name in ['gemini-3.5-flash-lite', 'gemini-3.8-flash']:
+    for model_name in ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']:
+        elapsed_s = time.perf_counter() - t_start
+        if elapsed_s >= budget_seconds:
+            failures.append(f"budget_exceeded_before_{model_name}")
+            break
         try:
             response = client.models.generate_content(
                 model=model_name,
                 contents=prompt,
             )
             if response and response.text and response.text.strip():
-                return response.text.strip()
+                elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
+                return response.text.strip(), model_name, failures, elapsed_ms
+            failures.append(f"{model_name}:empty_response")
         except Exception as e:
             safe_e = str(e).encode('ascii', 'backslashreplace').decode('ascii')
             print(f"[AI TIP NOTICE] Model {model_name} failed: {safe_e}")
+            failures.append(f"{model_name}:{safe_e[:120]}")
+            continue
 
-    return fallback_tip
+    elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
+    return fallback_tip, None, failures, elapsed_ms
+
+
+def get_ai_tip(expected, transcription, word_breakdown, language, deterministic_tip=None):
+    """Backwards-compatible wrapper returning only the tip string."""
+    tip, _, _, _ = get_ai_tip_with_meta(
+        expected, transcription, word_breakdown, language, deterministic_tip=deterministic_tip
+    )
+    return tip
 
 def _calculate_score(transcription, expected, expected_phonetics="", language="kannada"):
     trans_clean = clean(transcription)
@@ -317,7 +338,7 @@ def _calculate_score(transcription, expected, expected_phonetics="", language="k
 
     return accuracy, word_breakdown
 
-def assess(transcription, expected_native, expected_phonetics="", language="Language"):
+def assess(transcription, expected_native, expected_phonetics="", language="Language", include_ai_tip=False):
     # Compare against native script
     acc_native, breakdown_native = _calculate_score(transcription, expected_native, expected_phonetics, language)
     
@@ -337,10 +358,12 @@ def assess(transcription, expected_native, expected_phonetics="", language="Lang
         word_breakdown = breakdown_native
         target = expected_native
 
-    # Build reliable deterministic diagnostic tip
+    # Build reliable deterministic diagnostic tip immediately (zero network calls)
     deterministic_tip = build_deterministic_tip(target, transcription, word_breakdown, language)
 
-    # Generate AI tip (with fallback to deterministic_tip)
+    if not include_ai_tip:
+        return accuracy, word_breakdown, deterministic_tip
+
+    # Optional synchronous AI tip when explicitly requested
     ai_tip = get_ai_tip(target, transcription, word_breakdown, language, deterministic_tip=deterministic_tip)
-    
     return accuracy, word_breakdown, ai_tip
