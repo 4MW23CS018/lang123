@@ -14,6 +14,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import ListenButton from "../speech/ListenButton";
+import { useUiLanguage } from "../hooks/useUiLanguage";
+import { getUiStrings } from "../../lib/uiStrings";
+import { useTransliteration } from "../../hooks/useTransliteration";
 
 /**
  * PhraseDetailsPanel
@@ -29,6 +32,14 @@ export default function PhraseDetailsPanel({
   allNodes = [],
 }) {
   const navigate = useNavigate();
+  const { uiLanguage } = useUiLanguage();
+  const lt = getUiStrings(uiLanguage).lessons;
+  const helperPhonetics = useTransliteration({
+    text: node?.phrase,
+    phonetics: node?.phonetics,
+    sourceLang: language,
+    uiLanguage,
+  });
 
   if (!node) return null;
 
@@ -40,12 +51,12 @@ export default function PhraseDetailsPanel({
   const categoryColor = category?.color || "#22c55e";
 
   const levelNames = {
-    0: "Root Phrase (Level 0)",
-    1: "Conversational Response (Level 1)",
-    2: "Follow-up Question (Level 2)",
-    3: "Deep Branch (Level 3)",
+    0: lt.level0,
+    1: lt.level1,
+    2: lt.level2,
+    3: lt.level3,
   };
-  const levelText = levelNames[node.level] || `Level ${node.level ?? 0}`;
+  const levelText = levelNames[node.level] || `${lt.levelPrefix} ${node.level ?? 0}`;
 
   // Find parent node object if applicable
   const parentNode = node.parentKey
@@ -171,7 +182,7 @@ export default function PhraseDetailsPanel({
               }}
             >
               {isCompleted ? <CheckCircle2 size={13} /> : isLocked ? <Lock size={13} /> : <Play size={13} />}
-              {isCompleted ? "Mastered (≥80%)" : isLocked ? "Locked" : "Ready to Practice"}
+              {isCompleted ? lt.mastered : isLocked ? lt.locked : lt.readyToPractice}
             </span>
 
             {/* Pronunciation Audio (unlocked only) */}
@@ -216,22 +227,23 @@ export default function PhraseDetailsPanel({
                 {node.displayPhrase || node.phrase}
               </h2>
 
-              {/* Phonetics / Transliteration */}
-              {node.phonetics && (
+              {/* Phonetics / Transliteration (in learner's preferred script when available) */}
+              {(helperPhonetics || node.phonetics) && (
                 <p
                   style={{
                     fontSize: 15,
-                    color: "var(--text-muted)",
-                    fontStyle: "italic",
+                    color: "var(--purple)",
+                    fontStyle: helperPhonetics ? "normal" : "italic",
                     margin: "0 0 12px",
-                    fontWeight: 500,
+                    fontWeight: 600,
+                    overflowWrap: "anywhere",
                   }}
                 >
-                  {node.phonetics}
+                  {helperPhonetics || node.phonetics}
                 </p>
               )}
 
-              {/* English Meaning */}
+              {/* Neutral Meaning */}
               <div
                 style={{
                   padding: "10px 14px",
@@ -242,9 +254,9 @@ export default function PhraseDetailsPanel({
                 }}
               >
                 <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "block", marginBottom: 2 }}>
-                  English Meaning
+                  {lt.meaning}
                 </span>
-                <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--text-primary)" }}>
+                <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--text-primary)", overflowWrap: "anywhere" }}>
                   {node.meaning || node.title}
                 </p>
               </div>
@@ -253,8 +265,8 @@ export default function PhraseDetailsPanel({
               {node.context && (
                 <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5, display: "flex", alignItems: "flex-start", gap: 8 }}>
                   <Sparkles size={16} color={categoryColor} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>
-                    <strong style={{ color: "var(--text-primary)", display: "block", marginBottom: 2 }}>When to use:</strong>
+                  <div style={{ overflowWrap: "anywhere" }}>
+                    <strong style={{ color: "var(--text-primary)", display: "block", marginBottom: 2 }}>{lt.whenToUse}</strong>
                     {node.context}
                   </div>
                 </div>
@@ -262,27 +274,27 @@ export default function PhraseDetailsPanel({
             </>
           )}
 
-          {/* Authentic Review Badge (for minority/indigenous languages) */}
-          {node.contentReviewStatus === "verified" && (
-            <div
-              style={{
-                marginTop: 12,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "4px 10px",
-                borderRadius: 8,
-                background: "rgba(14, 165, 233, 0.1)",
-                border: "1px solid rgba(14, 165, 233, 0.25)",
-                color: "#0284c7",
-                fontSize: 11,
-                fontWeight: 600,
-              }}
-            >
-              <ShieldCheck size={13} />
-              <span>Verified Authentic Native Curriculum</span>
-            </div>
-          )}
+          {/* Review Status Badge — strictly reflects contentReviewStatus */}
+          <div
+            style={{
+              marginTop: 12,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "4px 10px",
+              borderRadius: 8,
+              background: node.contentReviewStatus === "verified" ? "rgba(14, 165, 233, 0.1)" : "rgba(148, 163, 184, 0.12)",
+              border: node.contentReviewStatus === "verified" ? "1px solid rgba(14, 165, 233, 0.25)" : "1px solid var(--border-subtle)",
+              color: node.contentReviewStatus === "verified" ? "#0284c7" : "var(--text-muted)",
+              fontSize: 11,
+              fontWeight: 600,
+            }}
+          >
+            <ShieldCheck size={13} />
+            <span>
+              {node.contentReviewStatus === "verified" ? lt.verifiedCurriculum : lt.awaitingReview}
+            </span>
+          </div>
         </div>
 
         {/* Action Button: Start Practice or Prerequisite Warning */}
@@ -367,7 +379,9 @@ export default function PhraseDetailsPanel({
             }}
           >
             <Play size={18} fill="#fff" />
-            <span>{isCompleted ? "Practice Again" : "Start Pronunciation Practice"}</span>
+            <span style={{ overflowWrap: "anywhere", textAlign: "center" }}>
+              {isCompleted ? lt.practiceAgain : lt.startPractice}
+            </span>
             <ArrowRight size={18} />
           </button>
         )}
@@ -376,7 +390,7 @@ export default function PhraseDetailsPanel({
         {parentNode && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-              Parent Phrase (Conversation Origin)
+              {lt.parentPhrase}
             </span>
             <div
               role="button"
@@ -415,7 +429,7 @@ export default function PhraseDetailsPanel({
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <GitFork size={15} color={categoryColor} />
               <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                Conversational Responses ({node.children?.length || 0})
+                {lt.responses} ({node.children?.length || 0})
               </span>
             </div>
           </div>

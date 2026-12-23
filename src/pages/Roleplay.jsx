@@ -88,16 +88,45 @@ export default function Roleplay() {
     setToastMessage(null);
 
     try {
-      const aiRes = await roleplayAction({
-        userId,
-        language,
-        message: messageText.trim(),
-        scenarioId: activeScenario.id,
-        scenarioContext: activeScenario.context
-      });
+      // 1. Primary: Sarvam AI call agent (sarvam-105b-conversations)
+      let reply = null;
+      try {
+        const agentRes = await fetch(`${flaskUrl}/agent/chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Bypass-Tunnel-Reminder": "true",
+            "ngrok-skip-browser-warning": "true",
+          },
+          body: JSON.stringify({
+            message: messageText.trim(),
+            scenarioContext: activeScenario.context,
+          }),
+        });
+        if (agentRes.ok) {
+          const agentData = await agentRes.json();
+          if (agentData?.reply) {
+            reply = agentData.reply;
+          }
+        }
+      } catch (sarvamErr) {
+        console.warn("[Roleplay] Sarvam /agent/chat skipped, falling back to Convex:", sarvamErr.message);
+      }
 
-      if (aiRes?.reply) {
-        playTTS(aiRes.reply);
+      // 2. Fallback: existing Convex Gemini roleplay action
+      if (!reply) {
+        const aiRes = await roleplayAction({
+          userId,
+          language,
+          message: messageText.trim(),
+          scenarioId: activeScenario.id,
+          scenarioContext: activeScenario.context,
+        });
+        reply = aiRes?.reply || null;
+      }
+
+      if (reply) {
+        await playTTS(reply);
       }
     } catch (err) {
       console.error("Roleplay action error:", err);
@@ -148,7 +177,7 @@ export default function Roleplay() {
         }
 
         setIsProcessing(true);
-        setProcessingStatus("Cleaning & transcribing audio with Whisper...");
+        setProcessingStatus("Transcribing audio with Sarvam AI...");
 
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
         const reader = new FileReader();

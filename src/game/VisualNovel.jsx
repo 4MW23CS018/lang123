@@ -207,6 +207,19 @@ export default function VisualNovel() {
     }
   }, [node.text]);
 
+  // Automatically speak Ananya's line whenever a new dialogue node appears
+  // so the learner hears her voice right away and simply replies with the mic.
+  useEffect(() => {
+    if (language !== "Kannada") return;
+    if (!node || node.isNarration || !node.text) return;
+    if (liveReply) return;
+    const timer = setTimeout(() => {
+      handlePlayAudio(node.text);
+    }, 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node?.id, language]);
+
   // Clean up recording and audio on unmount
   useEffect(() => {
     return () => {

@@ -164,8 +164,8 @@ export default function PhraseNode({
       );
     }
 
-    // UNLOCKED HOVER: Reveals what is there!
-    const isAbove = placement === "above";
+    // UNLOCKED HOVER: Always open downward on root/top-row nodes so cards never overlap the breadcrumb bar
+    const isAbove = node.level > 0 && placement === "above";
 
     return (
       <div

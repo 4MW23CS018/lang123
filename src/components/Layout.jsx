@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import LanguageSwitcher from './layout/LanguageSwitcher';
 import { useLanguage, SOUTH_INDIAN_LANGUAGES } from './hooks/useLanguage';
+import { useUiLanguage } from './hooks/useUiLanguage';
+import { getUiStrings } from '../lib/uiStrings';
 import SideNav from './layout/SideNav';
 import { useTheme } from './hooks/useTheme';
 import { usePWAInstall } from '../hooks/usePWAInstall';
@@ -33,6 +35,24 @@ export default function Layout({ children }) {
   const navigate = useNavigate();
   const { isDark, toggle } = useTheme();
   const { current: currentLang, setLanguage } = useLanguage();
+  const { uiLanguage } = useUiLanguage();
+  const ui = getUiStrings(uiLanguage);
+  const localizedLearningNav = LEARNING_NAV.map((item) => {
+    const key = item.to.replace('/', '');
+    return {
+      ...item,
+      label: ui.nav[key] || item.label,
+      desc: ui.navDesc[key] || item.desc,
+    };
+  });
+  const localizedDiscoverNav = DISCOVER_NAV.map((item) => {
+    const key = item.to.replace('/', '');
+    return {
+      ...item,
+      label: ui.nav[key] || item.label,
+      desc: ui.navDesc[key] || item.desc,
+    };
+  });
   const { isInstalled, promptInstall } = usePWAInstall();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -117,7 +137,7 @@ export default function Layout({ children }) {
 
           {/* DESKTOP ONLY: Learning Links (Home, Basics, Lessons, Roleplay) */}
           <div className="desktop-nav-group" style={{ alignItems: 'center', gap: 16 }}>
-            {LEARNING_NAV.map(({ to, label, icon: Icon }) => {
+            {localizedLearningNav.map(({ to, label, icon: Icon }) => {
               const active = isLearningActive(to);
               return (
                 <Link
@@ -438,7 +458,7 @@ export default function Layout({ children }) {
                     Learning
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {LEARNING_NAV.map(({ to, label, icon: Icon, desc }) => {
+                    {localizedLearningNav.map(({ to, label, icon: Icon, desc }) => {
                       const active = isLearningActive(to);
                       return (
                         <Link
@@ -497,7 +517,7 @@ export default function Layout({ children }) {
                     Discover
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {DISCOVER_NAV.map(({ to, label, icon: Icon, desc }) => {
+                    {localizedDiscoverNav.map(({ to, label, icon: Icon, desc }) => {
                       const active = loc.pathname === to;
                       return (
                         <Link

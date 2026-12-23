@@ -2,8 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { useLanguage, SOUTH_INDIAN_LANGUAGES } from '../components/hooks/useLanguage';
+import { HELPER_LANGUAGES } from '../lib/uiStrings';
+import { TEXT } from '../lib/onboardingText';
 
-const STEPS = ['motivation-killers','proudest-goal','dedicated-time','learning-for','master-situation','challenge','did-you-know','boost-success','all-done'];
+const STEPS = ['known-language','learn-language','motivation-killers','proudest-goal','dedicated-time','learning-for','master-situation','challenge','did-you-know','boost-success','all-done'];
+
+const LANGUAGES = HELPER_LANGUAGES;
 
 function OptionCard({ label, selected, onClick }) {
   return (
@@ -39,23 +44,31 @@ export default function Onboarding() {
   const userId = localStorage.getItem('userId');
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState({
-    motivationKillers: [], proudestGoal: '', dedicatedTime: '',
+    uiLanguage: '', selectedLanguage: '', motivationKillers: [], proudestGoal: '', dedicatedTime: '',
     learningFor: [], masterSituation: [], acceptChallenge: false,
     reminders: { dailyReminders: false, streakNotifications: false, weekendAlerts: false, progressCelebration: false },
   });
 
+  const { setLanguage } = useLanguage();
+  const t = TEXT[answers.uiLanguage] || TEXT.English;
   const currentStep = STEPS[stepIndex];
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
 
   const goNext = () => {
     if (stepIndex < STEPS.length - 1) setStepIndex(s => s + 1);
-    else savePrefs({ userId, preferences: JSON.stringify(answers), reminderTime: answers.dedicatedTime || undefined }).then(() => navigate('/dashboard'));
+    else savePrefs({ userId, preferences: JSON.stringify(answers), reminderTime: answers.dedicatedTime || undefined }).then(() => {
+      localStorage.setItem('uiLanguage', answers.uiLanguage);
+      setLanguage(answers.selectedLanguage);
+      navigate('/dashboard');
+    });
   };
 
   const toggleMulti = (field, value) => setAnswers(prev => ({ ...prev, [field]: prev[field].includes(value) ? prev[field].filter(v => v !== value) : [...prev[field], value] }));
   const toggleReminder = key => setAnswers(prev => ({ ...prev, reminders: { ...prev.reminders, [key]: !prev.reminders[key] } }));
 
   const isDisabled =
+    (currentStep === 'known-language' && !answers.uiLanguage) ||
+    (currentStep === 'learn-language' && !answers.selectedLanguage) ||
     (currentStep === 'motivation-killers' && answers.motivationKillers.length === 0) ||
     (currentStep === 'proudest-goal' && !answers.proudestGoal) ||
     (currentStep === 'dedicated-time' && !answers.dedicatedTime);
@@ -78,6 +91,19 @@ export default function Onboarding() {
 
   const renderStep = () => {
     switch (currentStep) {
+      case 'known-language':
+      case 'learn-language': {
+        const known = currentStep === 'known-language';
+        const field = known ? 'uiLanguage' : 'selectedLanguage';
+        const options = known ? LANGUAGES : SOUTH_INDIAN_LANGUAGES.filter(l => l.label !== answers.uiLanguage);
+        return <>
+          <h2 style={{ color: 'var(--text-primary)', fontSize: 22, fontWeight: 800, margin: '0 0 20px' }}>{known ? t.known : t.learn}</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            {options.map(l => <OptionCard key={l.label} label={l.script === l.label ? l.label : `${l.script} · ${l.label}`} selected={answers[field] === l.label}
+              onClick={() => setAnswers(p => ({ ...p, [field]: l.label, ...(known && p.selectedLanguage === l.label ? { selectedLanguage: '' } : {}) }))} />)}
+          </div>
+        </>;
+      }
       case 'motivation-killers': return <>
         <h2 style={{ color: 'var(--text-primary)', fontSize: 22, fontWeight: 800, margin: '0 0 6px' }}>What killed your motivation?</h2>
         <p style={{ color: 'var(--text-secondary)', fontSize: 14, margin: '0 0 20px' }}>Select all that apply</p>
@@ -139,7 +165,7 @@ export default function Onboarding() {
           <Toggle label="Weekend alerts" enabled={answers.reminders.weekendAlerts} onToggle={() => toggleReminder('weekendAlerts')} />
           <Toggle label="Progress celebrations" enabled={answers.reminders.progressCelebration} onToggle={() => toggleReminder('progressCelebration')} />
         </div>
-        <button style={btnStyle} onClick={goNext} onMouseEnter={hoverIn} onMouseLeave={hoverOut}>Continue</button>
+        <button style={btnStyle} onClick={goNext} onMouseEnter={hoverIn} onMouseLeave={hoverOut}>{t.next}</button>
       </>;
       case 'all-done': return <>
         <div style={{ textAlign: 'center' }}>
@@ -185,7 +211,7 @@ export default function Onboarding() {
             style={{ ...btnStyle, opacity: isDisabled ? 0.3 : 1, cursor: isDisabled ? 'not-allowed' : 'pointer', marginTop: 18 }}
             onMouseEnter={e => { if (!isDisabled) hoverIn(e); }}
             onMouseLeave={e => { if (!isDisabled) hoverOut(e); }}>
-            Continue
+            {t.next}
           </button>
         )}
       </div>

@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Minus, RotateCcw, Maximize2, HelpCircle, X, List, Network } from "lucide-react";
+import { useUiLanguage } from "../hooks/useUiLanguage";
+import { getUiStrings } from "../../lib/uiStrings";
 
 /**
  * TreeControls
@@ -15,6 +17,8 @@ export default function TreeControls({
   categoryColor = "#22c55e",
 }) {
   const [showLegend, setShowLegend] = useState(false);
+  const { uiLanguage } = useUiLanguage();
+  const lt = getUiStrings(uiLanguage).lessons;
 
   return (
     <>
@@ -137,7 +141,7 @@ export default function TreeControls({
         {onToggleLayout && (
           <button
             onClick={onToggleLayout}
-            title={isMobileMode ? "Switch to Interactive Tree Canvas" : "Switch to Branch List View"}
+            title={isMobileMode ? lt.switchToTree : lt.switchToList}
             style={{
               height: 34,
               padding: "0 10px",
@@ -154,14 +158,14 @@ export default function TreeControls({
             }}
           >
             {isMobileMode ? <Network size={15} /> : <List size={15} />}
-            <span>{isMobileMode ? "Tree Graph" : "List View"}</span>
+            <span>{isMobileMode ? lt.treeGraph : lt.listView}</span>
           </button>
         )}
 
         {/* Legend Button */}
         <button
           onClick={() => setShowLegend(!showLegend)}
-          title="Tree Legend"
+          title={lt.legendTitle}
           style={{
             width: 34,
             height: 34,
@@ -199,7 +203,7 @@ export default function TreeControls({
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
             <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
-              Tree Map Legend
+              {lt.legendTitle}
             </h4>
             <button
               onClick={() => setShowLegend(false)}
@@ -220,32 +224,32 @@ export default function TreeControls({
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ width: 12, height: 12, borderRadius: 4, background: "#22c55e" }} />
               <div>
-                <strong style={{ color: "var(--text-primary)" }}>Mastered (Completed):</strong>
-                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>Scored ≥80% accuracy. Unlocks its branches!</span>
+                <strong style={{ color: "var(--text-primary)" }}>{lt.legendMastered}</strong>
+                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>{lt.legendMasteredDesc}</span>
               </div>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ width: 12, height: 12, borderRadius: 4, background: "#f59e0b" }} />
               <div>
-                <strong style={{ color: "var(--text-primary)" }}>Start Here / Current:</strong>
-                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>Your next recommended phrase to practice.</span>
+                <strong style={{ color: "var(--text-primary)" }}>{lt.legendStart}</strong>
+                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>{lt.legendStartDesc}</span>
               </div>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ width: 12, height: 12, borderRadius: 4, background: categoryColor }} />
               <div>
-                <strong style={{ color: "var(--text-primary)" }}>Available:</strong>
-                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>Unlocked and ready for pronunciation practice.</span>
+                <strong style={{ color: "var(--text-primary)" }}>{lt.legendAvailable}</strong>
+                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>{lt.legendAvailableDesc}</span>
               </div>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ width: 12, height: 12, borderRadius: 4, background: "var(--text-muted)", opacity: 0.5 }} />
               <div>
-                <strong style={{ color: "var(--text-primary)" }}>Locked:</strong>
-                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>Complete the connected parent phrase first.</span>
+                <strong style={{ color: "var(--text-primary)" }}>{lt.legendLocked}</strong>
+                <span style={{ color: "var(--text-secondary)", marginLeft: 4 }}>{lt.legendLockedDesc}</span>
               </div>
             </div>
           </div>

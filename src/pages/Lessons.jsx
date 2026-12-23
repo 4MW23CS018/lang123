@@ -3,6 +3,8 @@ import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../components/hooks/useLanguage";
+import { useUiLanguage } from "../components/hooks/useUiLanguage";
+import { getUiStrings } from "../lib/uiStrings";
 import {
   CATEGORIES,
   buildCategoryTree,
@@ -23,6 +25,8 @@ export default function Lessons() {
   const userId = localStorage.getItem("userId");
   const storedUserName = localStorage.getItem("userName");
   const { language, current: languageMeta } = useLanguage();
+  const { uiLanguage } = useUiLanguage();
+  const lt = getUiStrings(uiLanguage).lessons;
 
   // Convex Subscriptions
   const lessons = useQuery(api.lessons.listByLanguage, { language });
@@ -145,7 +149,7 @@ export default function Lessons() {
           }}
         />
         <p style={{ color: "var(--text-muted)", fontSize: 15, fontWeight: 600 }}>
-          Building {language} conversational phrase tree…
+          {lt.loadingPrefix} {language}…
         </p>
       </div>
     );

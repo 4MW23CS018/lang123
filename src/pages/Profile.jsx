@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { FRAMES, BANNERS } from "../lib/cosmetics";
 import { SOUTH_INDIAN_LANGUAGES, useLanguage } from "../components/hooks/useLanguage";
+import { useUiLanguage } from "../components/hooks/useUiLanguage";
+import { HELPER_LANGUAGES } from "../lib/uiStrings";
 import shopGemIcon from "../assets/shop-gem.png";
 import { getFlaskUrl, setFlaskUrl, ACTIVE_NGROK_URL, ACTIVE_RENDER_URL, ACTIVE_CLOUDFLARE_URL } from "../lib/flaskConfig";
 
@@ -53,6 +55,8 @@ export default function Profile() {
   const user = useQuery(api.users.get, userId ? { userId } : "skip");
   const stats = useQuery(api.users.getProfileStats, userId ? { userId } : "skip");
   const { language, setLanguage } = useLanguage();
+  const { uiLanguage, setUiLanguage } = useUiLanguage();
+  const savePrefs = useMutation(api.preferences.saveOnboarding);
 
   const generateAvatarUploadUrl = useMutation(api.users.generateAvatarUploadUrl);
   const saveAvatar = useMutation(api.users.saveAvatar);
@@ -142,6 +146,13 @@ export default function Profile() {
     if (!userId) return;
     setLanguage(langName);
     await updateBestLanguage({ userId, language: langName });
+  };
+
+  const handleSelectUiLanguage = async (langName) => {
+    setUiLanguage(langName);
+    if (userId) {
+      await savePrefs({ userId, preferences: JSON.stringify({ uiLanguage: langName }) });
+    }
   };
 
   const handleSaveServerUrl = () => {
@@ -817,6 +828,41 @@ export default function Profile() {
                         <button
                           key={l.code}
                           onClick={() => handleSelectLanguage(l.label)}
+                          style={{
+                            padding: '12px 14px', borderRadius: 14,
+                            background: isSelected ? 'var(--accent-bg)' : 'var(--bg-elevated)',
+                            border: `2px solid ${isSelected ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                            color: isSelected ? 'var(--accent)' : 'var(--text-primary)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontSize: 14, fontWeight: 700 }}>
+                              {l.emoji} {l.label}
+                            </div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              {l.script}
+                            </div>
+                          </div>
+                          {isSelected && <Check size={16} color="var(--accent)" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ height: 1, background: 'var(--border-subtle)', margin: '20px 0' }} />
+
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '0 0 12px' }}>
+                    <strong>Language used to learn other languages:</strong> Choose the language you are most comfortable with for explanations and translations.
+                  </p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+                    {HELPER_LANGUAGES.map(l => {
+                      const isSelected = uiLanguage === l.label;
+                      return (
+                        <button
+                          key={`ui-${l.code}`}
+                          onClick={() => handleSelectUiLanguage(l.label)}
                           style={{
                             padding: '12px 14px', borderRadius: 14,
                             background: isSelected ? 'var(--accent-bg)' : 'var(--bg-elevated)',

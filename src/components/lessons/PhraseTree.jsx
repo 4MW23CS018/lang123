@@ -123,7 +123,9 @@ export default function PhraseTree({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [isMobileMode, setIsMobileMode] = useState(false);
+  const [isMobileMode, setIsMobileMode] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 860
+  );
 
   const roots = categoryTree?.roots || [];
   const allNodes = categoryTree?.allNodes || [];
@@ -496,7 +498,7 @@ export default function PhraseTree({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          zIndex: 25,
+          zIndex: 10,
           pointerEvents: "none",
         }}
       >

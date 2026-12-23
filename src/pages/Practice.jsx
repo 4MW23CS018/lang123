@@ -4,8 +4,12 @@ import { api } from "../../convex/_generated/api";
 import SpeechRecorder from "../components/speech/SpeechRecorder";
 import { useState, useMemo, useEffect } from "react";
 import { personalizePhrase, RAW_CURRICULUM_BY_LANG } from "../data/treeCurriculum";
+import { useUiLanguage } from "../components/hooks/useUiLanguage";
+import { getUiStrings } from "../lib/uiStrings";
 
 export default function Practice() {
+  const { uiLanguage } = useUiLanguage();
+  const pt = getUiStrings(uiLanguage).practice;
   const { id } = useParams();
   const navigate = useNavigate();
   const userId = localStorage.getItem("userId");
@@ -136,10 +140,10 @@ export default function Practice() {
 
       <div style={{ animation: 'fadeUp 0.4s var(--ease-out) both', marginBottom: 20 }}>
         <h1 style={{ fontSize: 28, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.5px' }}>
-          Translate this sentence
+          {pt.title}
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: 15, margin: 0 }}>
-          Listen, repeat, and get scored on your pronunciation.
+          {pt.subtitle}
         </p>
       </div>
 
