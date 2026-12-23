@@ -381,7 +381,7 @@ const HandwritingTracer = ({
     Array.isArray(pathDefinition.strokes) &&
     sourcePathMetrics.length > 0 &&
     sourcePathMetrics.length === pathDefinition.strokes.length;
-  const guidedActive = isGuidedCharacter && pathAligned;
+  const guidedActive = isGuidedCharacter;
   const pathTolerance = STROKE_TOLERANCE;
   const hasInvalidPath = Boolean(pathDefinition) && !isGuidedCharacter;
   const hasMisalignedPath =
@@ -1393,10 +1393,10 @@ const HandwritingTracer = ({
                   onClick={handleReset}
                   style={{
                     padding: "10px 24px",
-                    background: "rgba(255,255,255,0.1)",
-                    border: "1px solid rgba(255,255,255,0.15)",
+                    background: "var(--glass-surface-bg)",
+                    border: "1px solid var(--glass-border)",
                     borderRadius: 12,
-                    color: "#fff",
+                    color: "var(--text-primary)",
                     fontSize: 14,
                     fontWeight: 700,
                     cursor: "pointer",
