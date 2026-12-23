@@ -31,21 +31,23 @@ export default function Signup() {
         navigate('/onboarding');
       }
     } catch (err) {
-      const raw = err?.message || '';
+      const raw = typeof err?.message === 'string' ? err.message : '';
       if (
         raw.includes('USERNAME_ALREADY_TAKEN') ||
+        raw.includes('Username already taken') ||
         raw.includes('already taken') ||
         raw.includes('choose another')
       ) {
-        setError('This username is already registered.');
+        setError('That username is already taken. Please choose another.');
         setShowLoginHint(true);
       } else {
+        console.error('Signup failed:', err);
         const cleanMsg = raw
           .replace(/^\[Request ID:.*?\]\s*/i, '')
           .replace(/^Server Error\s*/i, '')
           .replace(/^Uncaught Error:\s*/i, '')
           .trim();
-        setError(cleanMsg || 'Unable to create account. Please try again.');
+        setError(cleanMsg || 'We couldn’t create your account. Please try again.');
       }
     } finally {
       setLoading(false);
