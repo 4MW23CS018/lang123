@@ -3,6 +3,7 @@ import PhraseNode from "./PhraseNode";
 import TreeConnections from "./TreeConnections";
 import TreeControls from "./TreeControls";
 import MobileBranchList from "./MobileBranchList";
+import LessonsGlassList from "./LessonsGlassList";
 import { GitFork, ChevronRight, Sparkles, Lock, Unlock, CheckCircle2, Trophy, Compass } from "lucide-react";
 
 /**
@@ -302,192 +303,16 @@ export default function PhraseTree({
     );
   }
 
-  // --- MOBILE / LIST VIEW RENDERING ---
+  // --- LIST VIEW RENDERING (Apple-style glass list) ---
   if (isMobileMode) {
     return (
-      <div style={{ position: "relative", margin: "16px 0" }}>
-        {/* Mobile Header / Mode Switcher */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 16,
-            padding: "8px 14px",
-            borderRadius: 14,
-            background: "var(--bg-elevated)",
-            border: "1px solid var(--border-subtle)",
-          }}
-        >
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-secondary)" }}>
-            Showing <strong>{allNodes.length}</strong> conversational phrases
-          </span>
-          <button
-            onClick={() => setIsMobileMode(false)}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 8,
-              background: "var(--bg-base)",
-              border: "1px solid var(--border-subtle)",
-              color: categoryColor,
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            2D Canvas View
-          </button>
-        </div>
-
-        {/* Hierarchical Mobile List */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          {roots.map((root) => (
-            <div
-              key={root.nodeKey}
-              style={{
-                borderRadius: 20,
-                background: "var(--bg-elevated)",
-                border: "1px solid var(--border-subtle)",
-                padding: "20px 16px",
-                boxShadow: "0 4px 16px rgba(0,0,0,0.04)",
-                position: "relative",
-                overflow: "visible",
-              }}
-            >
-              {/* Root Card */}
-              <div style={{ marginBottom: 16 }}>
-                <PhraseNode
-                  node={root}
-                  isSelected={selectedNode?.nodeKey === root.nodeKey}
-                  onClick={onSelectNode}
-                  categoryColor={categoryColor}
-                  language={language}
-                  variant="mobile"
-                />
-              </div>
-
-              {/* Children Branches */}
-              {root.children && root.children.length > 0 && (
-                <div
-                  style={{
-                    marginLeft: 16,
-                    paddingLeft: 16,
-                    borderLeft: `2px solid ${categoryColor}33`,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 16,
-                  }}
-                >
-                  {root.children.map((child) => (
-                    <div key={child.nodeKey}>
-                      <PhraseNode
-                        node={child}
-                        isSelected={selectedNode?.nodeKey === child.nodeKey}
-                        onClick={onSelectNode}
-                        categoryColor={categoryColor}
-                        language={language}
-                        variant="mobile"
-                      />
-
-                      {/* Follow-up level 2 */}
-                      {child.children && child.children.length > 0 && (
-                        <div
-                          style={{
-                            marginLeft: 14,
-                            marginTop: 12,
-                            paddingLeft: 14,
-                            borderLeft: `2px dashed ${categoryColor}25`,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 12,
-                          }}
-                        >
-                          {child.children.map((subChild) => (
-                            <div key={subChild.nodeKey}>
-                              <PhraseNode
-                                node={subChild}
-                                isSelected={selectedNode?.nodeKey === subChild.nodeKey}
-                                onClick={onSelectNode}
-                                categoryColor={categoryColor}
-                                language={language}
-                                variant="mobile"
-                              />
-
-                              {/* Level 3 follow-ups */}
-                              {subChild.children && subChild.children.length > 0 && (
-                                <div
-                                  style={{
-                                    marginLeft: 14,
-                                    marginTop: 10,
-                                    paddingLeft: 14,
-                                    borderLeft: `2px dotted ${categoryColor}25`,
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: 10,
-                                  }}
-                                >
-                                  {subChild.children.map((level3) => (
-                                    <PhraseNode
-                                      key={level3.nodeKey}
-                                      node={level3}
-                                      isSelected={selectedNode?.nodeKey === level3.nodeKey}
-                                      onClick={onSelectNode}
-                                      categoryColor={categoryColor}
-                                      language={language}
-                                      variant="mobile"
-                                    />
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-
-          {/* Milestone Lock Card for Mobile */}
-          <div
-            style={{
-              padding: "18px 20px",
-              borderRadius: 18,
-              background: isMastered ? "rgba(34, 197, 94, 0.1)" : "var(--bg-elevated)",
-              border: `1.5px solid ${isMastered ? "#22c55e" : "var(--border-subtle)"}`,
-              display: "flex",
-              alignItems: "center",
-              gap: 14,
-            }}
-          >
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 14,
-                background: isMastered ? "#22c55e" : "var(--bg-base)",
-                color: isMastered ? "#fff" : "var(--text-muted)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              {isMastered ? <Trophy size={22} /> : <Lock size={22} />}
-            </div>
-            <div style={{ flex: 1 }}>
-              <h4 style={{ margin: "0 0 2px", fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
-                {isMastered ? "Branch Mastered!" : "* Unlock all to get more lessons"}
-              </h4>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--text-muted)" }}>
-                {completedCount} of {totalCount} phrases completed ({totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0}%)
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <LessonsGlassList
+        roots={roots}
+        allNodes={allNodes}
+        language={language}
+        onSelectNode={onSelectNode}
+        onSwitchToCanvas={() => setIsMobileMode(false)}
+      />
     );
   }
 
