@@ -72,7 +72,7 @@ def sarvam_transcribe(audio_path, language_name="kannada"):
         return None
 
 
-def sarvam_tts(text, language_name="kannada", speaker="kavya"):
+def sarvam_tts(text, language_name="kannada", speaker="ishita"):
     """
     Synthesizes natural Indic speech using Sarvam AI Text-to-Speech (Bulbul).
     Returns raw WAV/MP3 audio bytes on success, or None if unavailable.
@@ -93,7 +93,7 @@ def sarvam_tts(text, language_name="kannada", speaker="kavya"):
             "target_language_code": lang_code,
             "speaker": speaker,
             "model": "bulbul:v3",
-            "pace": 0.95,
+            "pace": 1.05,
             "speech_sample_rate": 22050,
             "enable_preprocessing": True,
         }

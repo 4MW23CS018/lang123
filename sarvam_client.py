@@ -5,33 +5,59 @@ https://chat.sarvamclaw.sarvam.ai and header X-Panja-Origin: managed_agents.
 """
 
 import os
-import sarvam_agents
+import json
+from dotenv import load_dotenv
+import sarvam_agents as sa
+
+load_dotenv(os.path.join(os.path.dirname(__file__), "python-service", ".env"))
+load_dotenv()
 
 
 BASE_URL = "https://chat.sarvamclaw.sarvam.ai"
-DEFAULT_HEADERS = {"X-Panja-Origin": "managed_agents"}
 
 
 class SarvamClient:
     """Thin wrapper around the Sarvam Managed Agents API."""
 
-    def __init__(self, agent_id: str, token: str | None = None):
-        self.agent_id = agent_id
-        self.token = (token or os.environ.get("SARVAM_AGENTS_TOKEN") or "").strip()
+    def __init__(self, agent_id: str | None = None, token: str | None = None):
+        self.agent_id = (
+            agent_id
+            or os.environ.get("SARVAM_AGENTS_AGENT_ID")
+            or os.environ.get("SARVAM_AGENT_ID")
+            or ""
+        ).strip()
+        self.token = (
+            token
+            or os.environ.get("SARVAM_AGENTS_TOKEN")
+            or os.environ.get("SARVAM_API_KEY")
+            or ""
+        ).strip()
         if not self.token:
             raise ValueError(
-                "SARVAM_AGENTS_TOKEN is not set. "
+                "SARVAM_AGENTS_TOKEN (or SARVAM_API_KEY) is not set. "
+                "Add it to python-service/.env before running."
+            )
+        if not self.agent_id:
+            raise ValueError(
+                "SARVAM_AGENTS_AGENT_ID is not set. "
                 "Export it in your environment or add it to .env before running."
             )
 
-        config = sarvam_agents.Configuration(host=BASE_URL)
-        config.access_token = self.token
-        self._api_client = sarvam_agents.ApiClient(configuration=config)
-        for key, value in DEFAULT_HEADERS.items():
-            self._api_client.set_default_header(key, value)
-
-        self._responses_api = sarvam_agents.ResponsesApi(self._api_client)
+        config = sa.Configuration(
+            host=BASE_URL,
+            access_token=self.token,
+        )
+        self._api_client = sa.ApiClient(
+            config,
+            header_name="X-Panja-Origin",
+            header_value="managed_agents",
+        )
+        self._agents_api = sa.AgentsApi(self._api_client)
         self._conversation_id: str | None = None
+
+    def get_agent_info(self):
+        """Fetch agent metadata (name, deploy_state). Agent must be deployed first."""
+        return self._agents_api.get_agent(self.agent_id)
 
     def chat(self, message: str) -> str:
         """Send a message to the managed agent and return its text response."""
@@ -48,7 +74,7 @@ class SarvamClient:
             header_params={
                 "Authorization": f"Bearer {self.token}",
                 "Content-Type": "application/json",
-                **DEFAULT_HEADERS,
+                "X-Panja-Origin": "managed_agents",
             },
             body=body,
         )
