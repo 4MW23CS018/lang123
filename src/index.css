@@ -671,6 +671,8 @@ select {
 
 .border-gold {
   position: relative;
+  border: 3px solid #eab308;
+  box-shadow: 0 0 14px rgba(234, 179, 8, 0.55);
 }
 
 .border-gold::before {
@@ -1071,6 +1073,8 @@ select {
 /* Cosmic Halo */
 .border-cosmic {
   position: relative;
+  border: 3px solid #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.55), 0 0 24px rgba(139, 92, 246, 0.35);
 }
 .border-cosmic::before {
   content: "";
