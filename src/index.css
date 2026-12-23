@@ -1445,13 +1445,24 @@ body {
 }
 
 .glass-nav {
-  background: var(--glass-bg-strong);
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
   border-radius: 20px;
   box-shadow: var(--glass-shadow);
   margin: 10px 14px 0;
+}
+
+[data-theme="dark"] .glass-nav,
+.dark .glass-nav {
+  background: rgba(16, 18, 28, 0.88);
+}
+
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100vw;
 }
 
 .glass-modal-backdrop {
