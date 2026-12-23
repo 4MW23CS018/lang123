@@ -22,11 +22,14 @@ import {
   PEN_SIZE,
   fitGlyph,
   getPathMetrics,
+  pointAtDistance,
+  getSpacedPathPoints,
+  alignHandwritingPathsToGlyph,
   isPathInsideGlyph,
 } from "../utils/handwritingTracerGeometry";
 
 
-// The brush remains 32 logical canvas pixels wide. This larger font size makes
+// The brush remains 40 logical canvas pixels wide. This larger font size makes
 // the painted glyph occupy most of the 400 × 400 practice board.
 const STROKE_TOLERANCE = 22;
 const START_TOLERANCE = 30;
@@ -91,8 +94,7 @@ function computeAccuracy(canvas, charCanvas) {
   if (charPixels === 0 || userPixels === 0) return 0;
 
   // The character guide is now the EXACT shape of the font (no dilation).
-  // A perfect 6px trace through the middle of the ~20px thick character 
-  // will cover about 15-20% of its area.
+  // A centered chalk trace should cover a small share of the glyph area.
   const expectedUserPixels = charPixels * 0.18; 
   
   // Coverage: Did the user draw enough pixels?
@@ -108,31 +110,6 @@ function computeAccuracy(canvas, charCanvas) {
 
   return finalScore;
 }
-
-function pointAtDistance(metrics, distance) {
-  const target = Math.max(0, Math.min(metrics.length, distance));
-  for (let i = 1; i < metrics.points.length; i++) {
-    if (target > metrics.cumulative[i]) continue;
-    const start = metrics.points[i - 1];
-    const end = metrics.points[i];
-    const segmentLength = metrics.cumulative[i] - metrics.cumulative[i - 1];
-    const ratio = segmentLength
-      ? (target - metrics.cumulative[i - 1]) / segmentLength
-      : 0;
-    return {
-      x: start.x + (end.x - start.x) * ratio,
-      y: start.y + (end.y - start.y) * ratio,
-      angle: (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI,
-    };
-  }
-  const end = metrics.points.at(-1);
-  const before = metrics.points.at(-2) || end;
-  return {
-    ...end,
-    angle: (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI,
-  };
-}
-
 
 /**
  * Snap a pointer position onto the expected path, returning where along
@@ -221,23 +198,13 @@ function drawPathRange(ctx, metrics, fromDistance, toDistance, color, width) {
   ctx.fill();
 }
 
-function drawPathDots(ctx, metrics, color, gap = 13, radius = 2.5) {
-  for (let distance = 0; distance <= metrics.length; distance += gap) {
-    const point = pointAtDistance(metrics, distance);
+function drawPathDots(ctx, metrics, color, gap = 16, radius = 2.6) {
+  for (const point of getSpacedPathPoints(metrics, gap, radius * 2 + 2)) {
     ctx.beginPath();
     ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
   }
-  const first = metrics.points[0];
-  const end = pointAtDistance(metrics, metrics.length);
-  const distanceFromFirst = Math.hypot(end.x - first.x, end.y - first.y);
-  const remainder = metrics.length % gap;
-  if (distanceFromFirst < gap * 0.5 || remainder < gap * 0.5) return;
-  ctx.beginPath();
-  ctx.arc(end.x, end.y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
 }
 
 function getChalkPalette(board) {
@@ -358,6 +325,7 @@ const HandwritingTracer = ({
   const [readyTargetKey, setReadyTargetKey] = useState("");
   const [targetFailure, setTargetFailure] = useState({ key: "", message: "" });
   const [pathAlignment, setPathAlignment] = useState({ key: "", aligned: false });
+  const [centeredPathSet, setCenteredPathSet] = useState({ key: "", metrics: [] });
   const [stars, setStars] = useState(0);
   const [activeStroke, setActiveStroke] = useState(0);
   const [completedStrokes, setCompletedStrokes] = useState(0);
@@ -390,7 +358,7 @@ const HandwritingTracer = ({
   const pathAligned =
     pathAlignment.key === targetKey && pathAlignment.aligned;
   const pathDefinition = HANDWRITING_PATHS[`${script}:${char}`];
-  const pathMetrics = useMemo(
+  const sourcePathMetrics = useMemo(
     () => {
       if (!Array.isArray(pathDefinition?.strokes) || !pathDefinition.strokes.length)
         return [];
@@ -404,11 +372,15 @@ const HandwritingTracer = ({
     },
     [pathDefinition, SIZE],
   );
+  const pathMetrics =
+    centeredPathSet.key === targetKey
+      ? centeredPathSet.metrics
+      : sourcePathMetrics;
   const isGuidedCharacter =
     Boolean(pathDefinition) &&
     Array.isArray(pathDefinition.strokes) &&
-    pathMetrics.length > 0 &&
-    pathMetrics.length === pathDefinition.strokes.length;
+    sourcePathMetrics.length > 0 &&
+    sourcePathMetrics.length === pathDefinition.strokes.length;
   const guidedActive = isGuidedCharacter && pathAligned;
   const pathTolerance = STROKE_TOLERANCE;
   const hasInvalidPath = Boolean(pathDefinition) && !isGuidedCharacter;
@@ -560,11 +532,24 @@ const HandwritingTracer = ({
         return;
       }
       targetPixelsRef.current = targetPixels;
+      const targetPathMetrics = isGuidedCharacter
+        ? centeredPathSet.key === targetKey
+          ? centeredPathSet.metrics
+          : alignHandwritingPathsToGlyph(
+              pathDefinition.strokes,
+              sourcePathMetrics,
+              targetPixels,
+              SIZE,
+            )
+        : [];
+      if (isGuidedCharacter && centeredPathSet.key !== targetKey) {
+        setCenteredPathSet({ key: targetKey, metrics: targetPathMetrics });
+      }
       setPathAlignment({
         key: targetKey,
         aligned:
           isGuidedCharacter &&
-          isPathInsideGlyph(pathMetrics, targetPixels, SIZE, 4),
+          isPathInsideGlyph(targetPathMetrics, targetPixels, SIZE, 1),
       });
 
       // ── Visible guide canvas, aligned to the scoring glyph ──
@@ -589,8 +574,8 @@ const HandwritingTracer = ({
               layerCtx,
               metrics,
               index === activeStroke ? palette.dots : palette.remainingDots,
-              index === activeStroke ? 13 : 16,
-              index === activeStroke ? 2.5 : 2,
+              index === activeStroke ? 16 : 18,
+              index === activeStroke ? 2.6 : 2.4,
             );
           });
 
@@ -639,17 +624,20 @@ const HandwritingTracer = ({
     char,
     fontFamily,
     fontWeight,
+    pathDefinition,
     targetKey,
     guidedActive,
     isGuidedCharacter,
     canvasVersion,
     activeStroke,
     pathMetrics,
+    sourcePathMetrics,
+    centeredPathSet,
     SIZE,
   ]);
 
-  // Demonstrate the active path continuously, but pause the hand when the
-  // learner takes over. The hand follows the exact metric points used by the
+  // Demonstrate the active path continuously, but pause the marker when the
+  // learner takes over. The marker follows the exact metric points used by the
   // dotted guide and pointer validator.
   useEffect(() => {
     const metrics = pathMetrics[activeStroke];
@@ -662,12 +650,12 @@ const HandwritingTracer = ({
 
     let frameId = 0;
     let startedAt = null;
-    const duration = Math.max(2800, metrics.length * 12);
+    const duration = Math.max(2800, metrics.length * 10);
     const animate = (now) => {
       if (startedAt === null) startedAt = now;
-      const elapsed = (now - startedAt) % duration;
-      setHandDemoDistance((elapsed / duration) * metrics.length);
-      frameId = window.requestAnimationFrame(animate);
+      const progress = Math.min(1, (now - startedAt) / duration);
+      setHandDemoDistance(progress * metrics.length);
+      if (progress < 1) frameId = window.requestAnimationFrame(animate);
     };
     frameId = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(frameId);
@@ -687,7 +675,7 @@ const HandwritingTracer = ({
     ctx.clearRect(0, 0, SIZE, SIZE);
     drawGlyphMaskedLayer(ctx, charCanvasRef.current, SIZE, (layerCtx) => {
       pathMetrics.forEach((metrics, index) => {
-        // Keep the 32 px chalk stroke inside the visible character silhouette.
+        // Keep the chalk stroke inside the visible character silhouette.
         if (index < completedStrokes) {
           drawPathRange(
             layerCtx,
@@ -1017,11 +1005,6 @@ const HandwritingTracer = ({
         overflowY: "auto",
       }}
     >
-      <style>
-        {
-          "@keyframes handwriting-pointer-bob { from { margin-top: 0; } to { margin-top: -4px; } } @media (prefers-reduced-motion: reduce) { .handwriting-pointer { animation: none !important; } }"
-        }
-      </style>
       <section
         ref={dialogRef}
         role="dialog"
@@ -1181,7 +1164,9 @@ const HandwritingTracer = ({
           }}
         >
           {guidedActive
-            ? "Begin at the yellow marker. Follow the active stroke in order, lift your finger at each stroke end, then start at the next marker."
+            ? pathMetrics.length === 1
+              ? "Start at the marker and follow the guide in one continuous motion without lifting."
+              : "Begin at the yellow marker. Follow the active stroke in order, lift your finger at each stroke end, then start at the next marker."
             : "Practise freehand over the faint glyph. Ordered stroke guidance is not available for this character yet."}
         </p>
         {hasInvalidPath && (
@@ -1231,9 +1216,8 @@ const HandwritingTracer = ({
           style={{
             position: "relative",
             width: "min(100%, 400px)",
-            maxHeight: "min(44vh, 400px)",
             aspectRatio: "1/1",
-            flexShrink: 1,
+            flexShrink: 0,
             margin: "0 auto",
             borderRadius: 16,
             border: "2px solid rgba(255,255,255,0.12)",
@@ -1297,9 +1281,9 @@ const HandwritingTracer = ({
             <svg
               className="handwriting-pointer"
               aria-hidden="true"
-              viewBox="0 0 32 36"
-              width="30"
-              height="34"
+              viewBox={`0 0 ${PEN_SIZE} ${PEN_SIZE}`}
+              width={handPoint.strokeWidth}
+              height={handPoint.strokeWidth}
               style={{
                 position: "absolute",
                 left: `${(handPoint.x / SIZE) * 100}%`,
@@ -1307,23 +1291,16 @@ const HandwritingTracer = ({
                 zIndex: 3,
                 pointerEvents: "none",
                 overflow: "visible",
-                transform: `translate(-50%, -50%) rotate(${handPoint.angle + 90}deg)`,
-                animation:
-                  "handwriting-pointer-bob 700ms ease-in-out infinite alternate",
+                transform: "translate(-50%, -50%)",
               }}
             >
-              <path
-                d="M10 33c-3.8 0-6.1-2.2-6.1-5.7v-8.1c0-1.5 2.2-2 3-.5l1.8 3V7.1c0-2.5 3.6-2.5 3.6 0v9.1l1.1-4c.7-2.4 4.1-1.6 3.7.8l-.4 2.3 1-2.1c1.1-2.2 4.2-.9 3.2 1.5l-.6 1.6 1.1-1.2c1.6-1.7 4.1.3 2.7 2.2l-3.7 5.2v5.1c0 3.7-2.4 6.4-6 6.4H10Z"
+              <circle
+                cx={PEN_SIZE / 2}
+                cy={PEN_SIZE / 2}
+                r={PEN_SIZE / 2 - 2}
                 fill="var(--tracer-marker-color, #ffd166)"
-                stroke="#583c17"
+                stroke="#fff"
                 strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M11 7v10"
-                stroke="#fff4d3"
-                strokeWidth="1.5"
-                strokeLinecap="round"
               />
             </svg>
           )}
@@ -1466,7 +1443,9 @@ const HandwritingTracer = ({
                 }}
               >
                 {guidedActive
-                  ? `Trace stroke ${Math.min(activeStroke + 1, pathMetrics.length)} of ${pathMetrics.length} from its yellow start marker.`
+                    ? pathMetrics.length === 1
+                      ? "Trace the full glyph in one continuous motion from the start marker."
+                      : `Trace stroke ${Math.min(activeStroke + 1, pathMetrics.length)} of ${pathMetrics.length} from its yellow start marker.`
                   : hasDrawn
                     ? "Your trace is ready for feedback."
                     : "Trace over the faint glyph guide."}

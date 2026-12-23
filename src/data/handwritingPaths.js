@@ -15,16 +15,13 @@ export const HANDWRITING_PATHS = {
     sourceLicenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
     verificationStatus: "provisional",
     verificationNote:
-      "Provisional two-motion centerline. The first loop now starts at its upper-left entry point to match the onset in the cited writing animation; its curve geometry and clockwise travel are unchanged. That self-published animation is not an authoritative teaching standard, so confirm the stroke order with a Kannada handwriting instructor before marking verified.",
+      "Provisional single-motion path based on the supplied centerline. The lower-left loop flows into the bowl, curls around the right side, and turns smoothly into the finishing bar without lifting. Confirm this stroke order with a Kannada handwriting instructor before marking verified.",
     viewBox: "0 0 400 400",
     strokes: [
       {
-        // First visible motion: the left loop. The closed return is intentional.
-        d: "M 99 108 C 122 104, 146 115, 156 132 C 166 151, 157 167, 140 176 C 119 187, 91 180, 72 164 C 62 156, 58 145, 62 134 C 67 117, 80 111, 99 108",
-      },
-      {
-        // Second visible motion: lower bowl, right loop and inward bar.
-        d: "M 48 170 C 51 220, 86 264, 142 280 C 177 290, 223 290, 258 280 C 315 265, 337 220, 340 169 C 341 145, 337 120, 325 108 C 310 96, 291 99, 276 113 C 261 126, 248 142, 252 154 C 256 165, 273 168, 300 165 L 300 185 L 196 185",
+        // Keep the authored direction; turn decisively into the straight bar.
+        preserveEndLength: 110,
+        d: "M 85 150 C 91 180, 119 187, 140 176 C 157 167, 166 151, 156 132 C 146 115, 122 104, 99 108 C 80 111, 67 117, 62 134 C 58 145, 44.4 165, 45 170 C 51 220, 86 264, 142 280 C 177 290, 190 290, 258 280 C 315 265, 337 220, 340 169 C 341 145, 357 130, 325 108 C 310 96, 291 99, 276 113 C 253 124, 244 138, 263 151 C 262 160, 278 165, 280 166 C 290 166, 292 182, 280 182 L 196 182",
       },
     ],
   },
