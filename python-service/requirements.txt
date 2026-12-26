@@ -3,7 +3,8 @@ flask
 flask-cors
 gunicorn
 
-# Speech transcription (Sarvam AI)
+# Speech transcription
+faster-whisper
 sarvamai
 
 # Text-to-speech
