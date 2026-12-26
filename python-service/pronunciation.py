@@ -193,7 +193,7 @@ def build_deterministic_tip(expected, transcription, word_breakdown, language="k
 
     return f"Keep practicing! Aim to pronounce each syllable of '{expected}'."
 
-def get_ai_tip_with_meta(expected, transcription, word_breakdown, language, deterministic_tip=None, budget_seconds=7.0):
+def get_ai_tip_with_meta(expected, transcription, word_breakdown, language, deterministic_tip=None, budget_seconds=14.0):
     """
     AI tip generator with server-side wall-clock budget across all Gemini models.
     Returns (tip_text, model_used, failures, elapsed_ms).
@@ -225,15 +225,25 @@ Mistakes: {mistakes_str}
 
 Give a 1-sentence tip encouraging them and explaining clearly what they said vs what was missed (e.g. if they only said part of the word/phrase). Be direct, concise, and friendly."""
 
-    for model_name in ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']:
+    from google.genai import types
+
+    for model_name in ['gemini-3.5-flash-lite', 'gemini-3.8-flash']:
         elapsed_s = time.perf_counter() - t_start
-        if elapsed_s >= budget_seconds:
+        remaining_s = budget_seconds - elapsed_s
+        if remaining_s < 10.0:
             failures.append(f"budget_exceeded_before_{model_name}")
             break
+        timeout_ms = int(remaining_s * 1000)
         try:
             response = client.models.generate_content(
                 model=model_name,
                 contents=prompt,
+                config=types.GenerateContentConfig(
+                    http_options=types.HttpOptions(
+                        timeout=timeout_ms,
+                        retry_options=types.HttpRetryOptions(attempts=1),
+                    )
+                ),
             )
             if response and response.text and response.text.strip():
                 elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
